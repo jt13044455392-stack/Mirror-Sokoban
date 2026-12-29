@@ -1,0 +1,20 @@
+{
+  "name": "mirror-sokoban",
+  "version": "1.1.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "build": "node src/build.mjs",
+    "check:build": "node src/build.mjs --check"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "acorn": "8.15.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

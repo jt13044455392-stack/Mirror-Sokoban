@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>机制试验 · 本界填坑成路，对界生成石柱 (Pit-to-Pillar)</title>
+  <style>
+    :root {
+      --bg-color: #e7e0d3;
+      --card-bg: #f4efe5;
+      --text-main: #2b2926;
+      --text-sub: #70675d;
+      --board-a-bg: #f4efe5;
+      --board-a-border: #b8ae9e;
+      --board-b-bg: #f4efe5;
+      --board-b-border: #b8ae9e;
+      --wall-color: #5b554d;
+      --floor-color: #ded6c8;
+      --player-a: #cc7151;
+      --player-b: #558bb4;
+      --box-color: #c68d54;
+      --goal-color: #e8c675;
+      --pit-color: #243342;
+      --pillar-color: #546e7a;
+      --accent: #2b2926;
+
+      --tier-1-color: #2e7d32;
+      --tier-1-bg: #f1f8f3;
+      --tier-1-border: #a9dfbf;
+
+      --tier-2-color: #286480;
+      --tier-2-bg: #ebf5fb;
+      --tier-2-border: #aed6f1;
+
+      --tier-3-color: #cc7151;
+      --tier-3-bg: #fef5e7;
+      --tier-3-border: #f9e79f;
+
+      --tier-4-color: #6a5b9b;
+      --tier-4-bg: #f4ecf7;
+      --tier-4-border: #d2b4de;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px 16px 40px;
+    }
+
+    body.embedded {
+      padding: 0 0 16px;
+      background: transparent;
+    }
+
+    body.embedded header {
+      display: none;
+    }
+
+    header {
+      text-align: center;
+      max-width: 1040px;
+      width: 100%;
+      margin-bottom: 18px;
+      position: relative;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .back-link {
+      font-size: 13px;
+      color: var(--text-sub);
+      text-decoration: none;
+      padding: 4px 10px;
+      border: 1px solid #d0c8b8;
+      border-radius: 6px;
+      background: var(--card-bg);
+      transition: all 0.15s ease;
+    }
+
+    .back-link:hover {
+      background: #eee8da;
+      color: var(--text-main);
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      background: #e1ecf4;
+      color: #2c3e50;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--text-sub);
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+
+    /* Pool Switcher */
+    .pool-nav {
+      display: flex;
+      justify-content: flex-start;
+      gap: 8px;
+      margin: 10px 0 10px;
+      flex-wrap: wrap;
+    }
+
+    .pool-btn {
+      background: #fdfaf4;
+      border: 1px solid #b8ae9e;
+      color: #70675d;
+      padding: 5px 14px;
+      border-radius: 3px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pool-btn:hover {
+      background: #2b2926;
+      color: #f7f2e9;
+      border-color: #2b2926;
+    }
+
+    .pool-btn.active {
+      background: #2b2926;
+      color: #f7f2e9;
+      border-color: #2b2926;
+    }
+
+    /* Tier Tabs */
+    .tier-nav {
+      display: flex;
+      gap: 6px;
+      margin: 0 0 10px;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+    }
+
+    .tier-tab-btn {
+      background: #fdfaf4;
+      border: 1px solid #b8ae9e;
+      color: #70675d;
+      padding: 4px 10px;
+      border-radius: 3px;
+      font-size: 11px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    .tier-tab-btn:hover {
+      background: #2b2926;
+      color: #f7f2e9;
+      border-color: #2b2926;
+    }
+
+    .tier-tab-btn.active {
+      background: #2b2926;
+      color: #f7f2e9;
+      border-color: #2b2926;
+      font-weight: 700;
+    }
+
+    /* Level Navigation Grid */
+    .level-nav-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 1120px;
+      width: 100%;
+      margin-bottom: 14px;
+    }
+
+    .level-nav {
+      display: flex;
+      gap: 6px 8px;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      align-items: center;
+      padding: 8px 0 14px;
+      border-bottom: 1px solid #b8ae9e;
+    }
+
+    .level-btn {
+      min-width: 44px;
+      height: 32px;
+      padding: 0 8px;
+      border: 1px solid #b8ae9e;
+      background: #fdfaf4;
+      color: #70675d;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .level-btn:hover {
+      border-color: #2b2926;
+      background: #2b2926;
+      color: #f7f2e9;
+    }
+
+    .level-btn.active {
+      border-color: #2b2926;
+      background: #2b2926;
+      color: #f7f2e9;
+      font-weight: 700;
+    }
+
+    .level-btn.solved {
+      border-color: #2e7d32;
+      background: #f1f8f3;
+      color: #1e6b23;
+      font-weight: 700;
+    }
+
+    /* Main Stage */
+    .main-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #f4efe5;
+      border: 1px solid #b8ae9e;
+      border-radius: 4px;
+      padding: 24px 20px 20px;
+      box-shadow: 0 14px 36px #685c4b22;
+      max-width: 1120px;
+      width: 100%;
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #eee;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .level-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 280px;
+    }
+
+    .level-badge-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .tier-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .tier-tag.tier-1 { background: var(--tier-1-bg); color: var(--tier-1-color); border: 1px solid var(--tier-1-border); }
+    .tier-tag.tier-2 { background: var(--tier-2-bg); color: var(--tier-2-color); border: 1px solid var(--tier-2-border); }
+    .tier-tag.tier-3 { background: var(--tier-3-bg); color: var(--tier-3-color); border: 1px solid var(--tier-3-border); }
+    .tier-tag.tier-4 { background: var(--tier-4-bg); color: var(--tier-4-color); border: 1px solid var(--tier-4-border); }
+
+    .rule-tag {
+      font-size: 11px;
+      color: var(--text-sub);
+      background: #f0ede6;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .level-info h2 {
+      font-size: 20px;
+      color: var(--text-main);
+    }
+
+    .level-info p {
+      font-size: 13px;
+      color: var(--text-sub);
+      max-width: 540px;
+      line-height: 1.45;
+    }
+
+    .step-metrics {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .metric-card {
+      background: #fbf9f5;
+      border: 1px solid #e5dfd5;
+      border-radius: 8px;
+      padding: 6px 12px;
+      text-align: center;
+      min-width: 80px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-sub);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .metric-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .boards-container {
+      display: flex;
+      gap: 32px;
+      justify-content: center;
+      align-items: flex-start;
+      margin: 12px 0 16px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .board-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .board-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .board-a .board-title { color: var(--player-a); }
+    .board-b .board-title { color: var(--player-b); }
+
+    .grid {
+      display: grid;
+      border: 4px solid #514c43;
+      background: #cfc5b5;
+      box-shadow: inset 0 0 0 1px #897e6f;
+      border-radius: 0;
+      padding: 0;
+      gap: 0;
+    }
+
+    .cell {
+      width: 38px;
+      height: 38px;
+      border-radius: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      position: relative;
+      background-color: #ded6c8;
+      background-image: linear-gradient(45deg, #cfc5b552 25%, transparent 25%), linear-gradient(-45deg, #cfc5b552 25%, transparent 25%);
+      background-size: 8px 8px;
+      border-right: 1px solid #b6ab9c;
+      border-bottom: 1px solid #b6ab9c;
+      user-select: none;
+    }
+
+    .board-b .cell:not(.wall):not(.pit):not(.filled-pit):not(.pillar) {
+      background-color: #d0dde0;
+      background-image: linear-gradient(45deg, #aac3ce4d 25%, transparent 25%), linear-gradient(-45deg, #aac3ce4d 25%, transparent 25%);
+    }
+
+    .cell.wall {
+      background: #5b554d;
+      border-color: #423d37;
+      box-shadow: inset 0 0 0 2px #6b645a;
+      background-image: none;
+    }
+    .cell.pit {
+      background: #1e293b;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.65);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .cell.filled-pit {
+      background: #64748b;
+      box-shadow: inset 0 0 3px rgba(0,0,0,0.4);
+      color: #f8fafc;
+    }
+    .cell.filled-pit::after {
+      content: '';
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border: 1px dashed rgba(255,255,255,0.4);
+      border-radius: 2px;
+    }
+    .cell.pillar {
+      background: #546e7a;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+      border: 2px solid #2c3e50;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .cell.pillar-target {
+      outline: 2px dashed #346e98;
+      outline-offset: -4px;
+    }
+    .pillar-target-label {
+      position: absolute;
+      font-size: 11px;
+      font-weight: 800;
+      color: #346e98;
+      opacity: 0.85;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .cell.goal::after {
+      content: '';
+      width: 44%;
+      height: 44%;
+      border-radius: 50%;
+      background: #e8c675;
+      border: 3px solid #8a7251;
+      position: absolute;
+      box-sizing: border-box;
+    }
+
+    .entity-player {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      z-index: 2;
+      border: 2px solid #432d27;
+      box-shadow: 1px 2px 0 #39251c55;
+    }
+    .board-a .entity-player { background: #cc7151; }
+    .board-b .entity-player { background: #558bb4; border-color: #1f4d70; }
+
+    .entity-box {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, #c68d54 0 47%, #b47642 48% 52%, #cf9a5c 53%);
+      border-radius: 2px;
+      border: 2px solid #5a3925;
+      z-index: 2;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: transparent;
+      font-weight: bold;
+    }
+
+    .entity-box.on-goal {
+      background: #2e7d32;
+      border-color: #1e6b23;
+    }
+    .entity-box.on-goal::after {
+      content: '✓';
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .msg-toast {
+      height: 24px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #e74c3c;
+      margin: 4px 0 8px;
+      text-align: center;
+      transition: opacity 0.2s ease;
+    }
+
+    .solved-banner {
+      background: #f1f8f3;
+      color: #1e6b23;
+      border: 1px solid #a9dfbf;
+      padding: 10px 20px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 700;
+      margin: 8px 0;
+      display: none;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .solved-banner button {
+      background: #1e6b23;
+      color: #fff;
+      border: none;
+      padding: 4px 12px;
+      border-radius: 2px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .controls-panel {
+      margin-top: 14px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .btn {
+      height: 38px;
+      padding: 0 14px;
+      border: 1px solid #aaa092;
+      background: #f3ede2;
+      color: #504a42;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 3px;
+      transition: all 0.15s ease;
+      user-select: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn:hover {
+      background: #e8dfd2;
+    }
+
+    .btn.btn-primary {
+      background: #2b2926;
+      color: #f7f2e9;
+      border-color: #2b2926;
+    }
+    .btn.btn-primary:hover {
+      background: #5e574e;
+    }
+
+    .btn.btn-primary.playing {
+      background: #c68d54;
+      border-color: #8e581e;
+    }
+
+    .btn-speed {
+      min-width: 90px;
+    }
+
+    .key-legend {
+      margin-top: 20px;
+      font-size: 12px;
+      color: var(--text-sub);
+      display: flex;
+      gap: 18px;
+      border-top: 1px solid #eee;
+      padding-top: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .key-legend b {
+      color: var(--text-main);
+    }
+
+    @media (max-width: 820px) {
+      .boards-container { gap: 16px; }
+      .cell { width: 32px; height: 32px; }
+      .entity-player { width: 22px; height: 22px; }
+      .entity-box { width: 24px; height: 24px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+
+  <header>
+    <div class="header-top">
+      <div class="badge" id="poolBadge">机制试验 · 正选 20 关体系</div>
+      <a class="back-link" href="index.html" target="_top">返回主站点 ↗</a>
+    </div>
+    <h1>本界填坑成路，对界生成石柱 (Pit-to-Pillar)</h1>
+    <p class="subtitle">
+      两界同向输入 · 实体独立结算 · 推箱入坑消耗生成路基 · 对界配对点生成石柱 · 占位冲突严格防杀
+    </p>
+  </header>
+
+  <!-- Pool Switcher -->
+  <div class="pool-nav" id="poolNav">
+    <button class="pool-btn active" id="btnPoolPrimary">正选精选关卡 (20关)</button>
+    <button class="pool-btn" id="btnPoolSecondary">100关海量扩展池</button>
+  </div>
+
+  <!-- 4-Tier Navigation Tabs -->
+  <nav class="tier-nav" id="tierNav" aria-label="选择关卡梯队">
+    <button class="tier-tab-btn active" data-tier="all">全部关卡 (1–20)</button>
+    <button class="tier-tab-btn" data-tier="1">Tier 1 · 入门基础 (1–5)</button>
+    <button class="tier-tab-btn" data-tier="2">Tier 2 · 多坑协同 (6–10)</button>
+    <button class="tier-tab-btn" data-tier="3">Tier 3 · 防杀调相 (11–15)</button>
+    <button class="tier-tab-btn" data-tier="4">Tier 4 · 经典融合 (16–20)</button>
+  </nav>
+
+  <!-- Level Navigation Buttons -->
+  <div class="level-nav-box">
+    <div class="level-nav" id="levelNav"></div>
+  </div>
+
+  <div class="main-stage">
+    <div class="status-bar">
+      <div class="level-info">
+        <div class="level-badge-row">
+          <span class="tier-tag tier-1" id="tierBadge">Tier 1 · 入门基础</span>
+          <span class="rule-tag">CG-PIT-PILLAR-1</span>
+        </div>
+        <h2 id="levelTitle">PP-01: 填坑成路</h2>
+        <p id="levelDesc">设计重点说明</p>
+      </div>
+      <div class="step-metrics">
+        <div class="metric-card">
+          <span class="metric-label">当前步数</span>
+          <span class="metric-val" id="stepCount">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">官方参考解</span>
+          <span class="metric-val" id="refSteps">-</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">步数比 / 效率</span>
+          <span class="metric-val" id="stepRatio">0 / -</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">推演状态</span>
+          <span class="metric-val" id="replayStatus" style="font-size:13px;">待命</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="boards-container">
+      <div class="board-wrapper board-a">
+        <div class="board-title">现实世界 A</div>
+        <div class="grid" id="gridA"></div>
+      </div>
+      <div class="board-wrapper board-b">
+        <div class="board-title">镜中世界 B (同向输入)</div>
+        <div class="grid" id="gridB"></div>
+      </div>
+    </div>
+
+    <div class="msg-toast" id="msgToast"></div>
+    <div class="solved-banner" id="solvedBanner">
+      <span>🎉 恭喜通关！全部目标已达成</span>
+      <button id="btnBannerNext">下一关 →</button>
+    </div>
+
+    <div class="controls-panel">
+      <button class="btn" id="btnPrev">← 上一关</button>
+      <button class="btn" id="btnUndo">↶ 撤销 (Z)</button>
+      <button class="btn" id="btnReset">↺ 重开 (R)</button>
+      <button class="btn btn-primary" id="btnPlaySolution">▶ 播放官方解</button>
+      <button class="btn" id="btnStep">⏭ 单步前进</button>
+      <button class="btn btn-speed" id="btnSpeed">⚡ 速度: 1x</button>
+      <button class="btn" id="btnNext">下一关 →</button>
+    </div>
+
+    <div class="key-legend">
+      <div>移动: <b>W/A/S/D</b> 或 <b>方向键</b></div>
+      <div>撤销: <b>Z</b></div>
+      <div>重开: <b>R</b></div>
+      <div>官方解播放/暂停: <b>空格 Space</b></div>
+      <div>上一关/下一关: <b>[ / ]</b></div>
+      <div>深渊: <b>深蓝方块 (P1, P2)</b></div>
+      <div>立柱: <b>石灰方块 (P1, P2)</b></div>
+    </div>
+  </div>
+</main>
+
+  <!--POOL_SCRIPT-->
+<script>
+    const DATA_PRIMARY = window.__mirrorPool.data;
+    const DATA_SECONDARY = window.__mirrorPool.data;
+    let currentPool = 'primary';
+    let DATA = DATA_PRIMARY;
+
+    const DIRS = ['U', 'D', 'L', 'R'];
+    const VECTORS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+    const normalize = w => [w[0], ...w.slice(1).sort((a, b) => a - b)];
+
+    const TIER_META_PRIMARY = {
+      1: { name: 'Tier 1 · 入门基础', range: '1–5' },
+      2: { name: 'Tier 2 · 多坑协同', range: '6–10' },
+      3: { name: 'Tier 3 · 防杀调相', range: '11–15' },
+      4: { name: 'Tier 4 · 经典融合', range: '16–20' }
+    };
+
+    const TIER_META_SECONDARY = {
+      1: { name: 'Tier 1 · 机制觉醒', range: '1–25' },
+      2: { name: 'Tier 2 · 借柱调相', range: '26–50' },
+      3: { name: 'Tier 3 · 跨界互锁', range: '51–75' },
+      4: { name: 'Tier 4 · 双坑协同', range: '76–100' }
+    };
+
+    function getTierMeta(tier) {
+      const pool = currentPool === 'primary' ? TIER_META_PRIMARY : TIER_META_SECONDARY;
+      return pool[tier] || { name: 'Tier ' + tier, range: '' };
+    }
+
+    function compile(level) {
+      const boards = level.boards.map((rows, side) => {
+        const width = rows[0].length;
+        const floor = [], goals = [], boxes = [], rawPits = [];
+        let player = 0;
+        rows.forEach((row, y) => [...row].forEach((ch, x) => {
+          if (ch === '#') return;
+          const pos = y * width + x;
+          if (ch === '_') rawPits.push(pos);
+          else floor.push(pos);
+          if ('.*+'.includes(ch)) goals.push(pos);
+          if ('$*'.includes(ch)) boxes.push(pos);
+          if ('@+'.includes(ch)) player = pos;
+        }));
+        const allPos = new Set([...floor, ...rawPits]);
+        const neighbors = {};
+        for (const pos of allPos) {
+          neighbors[pos] = VECTORS.map(([dx, dy]) => {
+            const x = (pos % width) + dx, y = Math.floor(pos / width) + dy;
+            const q = y * width + x;
+            return x >= 0 && x < width && y >= 0 && y < rows.length && allPos.has(q) ? q : -1;
+          });
+        }
+        return { width, height: rows.length, floor, goals, rawPits, neighbors, initial: normalize([player, ...boxes]) };
+      });
+
+      const pairs = (level.pairs || []).map((p, idx) => {
+        const bPit = boards[p.pit.side], bPillar = boards[p.pillar.side];
+        return {
+          id: p.id || 'P' + (idx + 1),
+          pit: { side: p.pit.side, pos: p.pit.y * bPit.width + p.pit.x, x: p.pit.x, y: p.pit.y },
+          pillar: { side: p.pillar.side, pos: p.pillar.y * bPillar.width + p.pillar.x, x: p.pillar.x, y: p.pillar.y }
+        };
+      });
+
+      const totalGoals = boards[0].goals.length + boards[1].goals.length;
+      return {
+        boards, pairs, totalGoals,
+        initial: {
+          worlds: [boards[0].initial.slice(), boards[1].initial.slice()],
+          filledPits: new Array(pairs.length).fill(false)
+        }
+      };
+    }
+
+    function isWalkable(cfg, state, side, pos) {
+      for (let i = 0; i < cfg.pairs.length; i++) {
+        if (state.filledPits[i] && cfg.pairs[i].pillar.side === side && cfg.pairs[i].pillar.pos === pos) return false;
+        if (cfg.pairs[i].pit.side === side && cfg.pairs[i].pit.pos === pos) return state.filledPits[i];
+      }
+      return cfg.boards[side].floor.includes(pos);
+    }
+
+    function checkCellForBox(cfg, state, side, pos) {
+      for (let i = 0; i < cfg.pairs.length; i++) {
+        if (state.filledPits[i] && cfg.pairs[i].pillar.side === side && cfg.pairs[i].pillar.pos === pos) return { can: false, pitIdx: -1 };
+        if (!state.filledPits[i] && cfg.pairs[i].pit.side === side && cfg.pairs[i].pit.pos === pos) return { can: true, pitIdx: i };
+        if (state.filledPits[i] && cfg.pairs[i].pit.side === side && cfg.pairs[i].pit.pos === pos) return { can: true, pitIdx: -1 };
+      }
+      return { can: cfg.boards[side].floor.includes(pos), pitIdx: -1 };
+    }
+
+    function localIntent(cfg, state, side, d) {
+      const board = cfg.boards[side], world = state.worlds[side], player = world[0], boxes = world.slice(1);
+      const dest = board.neighbors[player] ? board.neighbors[player][d] : -1;
+      if (dest < 0) return null;
+      if (!boxes.includes(dest)) {
+        if (!isWalkable(cfg, state, side, dest)) return null;
+        return { playerNext: dest, boxesNext: boxes.slice(), pushed: false, fill: null };
+      }
+      const beyond = board.neighbors[dest] ? board.neighbors[dest][d] : -1;
+      if (beyond < 0 || boxes.includes(beyond)) return null;
+      const bCheck = checkCellForBox(cfg, state, side, beyond);
+      if (!bCheck.can) return null;
+      const newBoxes = boxes.filter(b => b !== dest);
+      if (bCheck.pitIdx >= 0) {
+        return { playerNext: dest, boxesNext: newBoxes, pushed: true, fill: { idx: bCheck.pitIdx, pair: cfg.pairs[bCheck.pitIdx] } };
+      }
+      newBoxes.push(beyond);
+      return { playerNext: dest, boxesNext: newBoxes.sort((a, b) => a - b), pushed: true, fill: null };
+    }
+
+    function step(cfg, state, input) {
+      const d = DIRS.indexOf(input);
+      if (d < 0) return { next: state, changed: false, blockedFill: false };
+      const plans = [localIntent(cfg, state, 0, d), localIntent(cfg, state, 1, d)];
+      const accepted = [Boolean(plans[0]), Boolean(plans[1])];
+
+      let repeat;
+      do {
+        repeat = false;
+        for (let s = 0; s < 2; s++) {
+          if (!accepted[s] || !plans[s]?.fill) continue;
+          const other = 1 - s;
+          const pillarPos = plans[s].fill.pair.pillar.pos;
+          const currOcc = state.worlds[other].includes(pillarPos);
+          let projOcc = false;
+          if (accepted[other] && plans[other]) {
+            if (plans[other].playerNext === pillarPos || plans[other].boxesNext.includes(pillarPos)) projOcc = true;
+          } else {
+            projOcc = currOcc;
+          }
+          if (currOcc || projOcc) {
+            accepted[s] = false;
+            repeat = true;
+          }
+        }
+      } while (repeat);
+
+      const nextWorlds = [
+        accepted[0] && plans[0] ? [plans[0].playerNext, ...plans[0].boxesNext] : state.worlds[0].slice(),
+        accepted[1] && plans[1] ? [plans[1].playerNext, ...plans[1].boxesNext] : state.worlds[1].slice()
+      ];
+      const nextPits = state.filledPits.slice();
+      let blockedFill = false;
+      for (let s = 0; s < 2; s++) {
+        if (plans[s]?.fill) {
+          if (accepted[s]) nextPits[plans[s].fill.idx] = true;
+          else blockedFill = true;
+        }
+      }
+      const nextState = { worlds: nextWorlds.map(normalize), filledPits: nextPits };
+      return { next: nextState, changed: JSON.stringify(state) !== JSON.stringify(nextState), blockedFill };
+    }
+
+    function isSolved(cfg, state) {
+      const surviving = (state.worlds[0].length - 1) + (state.worlds[1].length - 1);
+      if (surviving !== cfg.totalGoals) return false;
+      for (let s = 0; s < 2; s++) {
+        const boxes = state.worlds[s].slice(1);
+        for (const g of cfg.boards[s].goals) {
+          if (!boxes.includes(g)) return false;
+        }
+      }
+      return true;
+    }
+
+    // App State
+    let currentLevelIndex = 0;
+    let currentTierFilter = 'all';
+    let config = null;
+    let state = null;
+    let history = [];
+    let replayTimer = null;
+    let replayStepIdx = 0;
+    let replaySpeed = 1;
+    const SPEED_DELAYS = { 1: 250, 2: 125, 4: 60 };
+
+    function updatePlayButtonUI(status) {
+      const btn = document.getElementById('btnPlaySolution');
+      if (status === 'playing') {
+        btn.textContent = '⏸ 暂停';
+        btn.classList.add('playing');
+      } else if (status === 'paused') {
+        btn.textContent = '▶ 继续播放';
+        btn.classList.remove('playing');
+      } else {
+        btn.textContent = '▶ 播放官方解';
+        btn.classList.remove('playing');
+      }
+    }
+
+    function updateRatioMetric() {
+      const curr = history.length - 1;
+      const ref = DATA.levels[currentLevelIndex].solutionLength;
+      const ratioEl = document.getElementById('stepRatio');
+      if (!ratioEl) return;
+      if (isSolved(config, state)) {
+        if (curr <= ref) {
+          ratioEl.textContent = curr + ' / ' + ref + ' (最优★)';
+          ratioEl.style.color = '#27ae60';
+        } else {
+          ratioEl.textContent = curr + ' / ' + ref + ' (已达成)';
+          ratioEl.style.color = '#2980b9';
+        }
+      } else {
+        ratioEl.textContent = curr + ' / ' + ref;
+        ratioEl.style.color = 'inherit';
+      }
+    }
+
+    function loadLevel(idx, updateHash = true) {
+      // CRITICAL FIX: Explicitly nullify replayTimer to prevent input lockup!
+      if (replayTimer) {
+        clearInterval(replayTimer);
+        replayTimer = null;
+      }
+      replayStepIdx = 0;
+      updatePlayButtonUI('stopped');
+
+      currentLevelIndex = idx;
+      const lvl = DATA.levels[idx];
+      config = compile(lvl);
+      state = JSON.parse(JSON.stringify(config.initial));
+      history = [JSON.parse(JSON.stringify(state))];
+
+      // Update Header & Status Bar
+      const tierBadge = document.getElementById('tierBadge');
+      tierBadge.textContent = getTierMeta(lvl.tier).name;
+      tierBadge.className = 'tier-tag tier-' + lvl.tier;
+
+      document.getElementById('levelTitle').textContent = lvl.id.toUpperCase() + ': ' + lvl.title;
+      const descEl = document.getElementById('levelDesc');
+      if (descEl) {
+        descEl.textContent = '';
+        descEl.style.display = 'none';
+      }
+      document.getElementById('refSteps').textContent = lvl.solutionLength;
+      document.getElementById('stepCount').textContent = '0';
+      document.getElementById('replayStatus').textContent = '待命';
+      document.getElementById('msgToast').textContent = '';
+      document.getElementById('solvedBanner').style.display = 'none';
+
+      updateRatioMetric();
+
+      // Ensure active level button is selected
+      document.querySelectorAll('.level-btn').forEach((btn, i) => {
+        btn.classList.toggle('active', i === idx);
+      });
+
+      // If current filter excludes this level, auto switch tier filter tab
+      if (currentTierFilter !== 'all' && currentTierFilter !== String(lvl.tier)) {
+        setTierFilter(lvl.tier, false);
+      }
+
+      // Update URL hash
+      if (updateHash && location.hash !== '#' + lvl.id) {
+        location.hash = lvl.id;
+      }
+
+      render();
+    }
+
+    function setTierFilter(tier, autoSelectFirst = false) {
+      currentTierFilter = String(tier);
+      document.querySelectorAll('.tier-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tier === String(tier));
+      });
+      document.querySelectorAll('.level-btn').forEach(btn => {
+        const match = (tier === 'all' || btn.dataset.tier === String(tier));
+        btn.style.display = match ? 'inline-flex' : 'none';
+      });
+
+      if (autoSelectFirst && tier !== 'all') {
+        const firstInTier = DATA.levels.findIndex(l => l.tier === Number(tier));
+        if (firstInTier >= 0 && DATA.levels[currentLevelIndex].tier !== Number(tier)) {
+          loadLevel(firstInTier, true);
+        }
+      }
+    }
+
+    function render() {
+      document.getElementById('stepCount').textContent = history.length - 1;
+      updateRatioMetric();
+
+      for (let side = 0; side < 2; side++) {
+        const board = config.boards[side];
+        const grid = document.getElementById(side === 0 ? 'gridA' : 'gridB');
+        grid.style.gridTemplateColumns = 'repeat(' + board.width + ', 38px)';
+        grid.innerHTML = '';
+
+        const player = state.worlds[side][0];
+        const boxes = state.worlds[side].slice(1);
+
+        for (let y = 0; y < board.height; y++) {
+          for (let x = 0; x < board.width; x++) {
+            const pos = y * board.width + x;
+            const ch = DATA.levels[currentLevelIndex].boards[side][y][x];
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+
+            if (ch === '#') {
+              cell.classList.add('wall');
+            } else {
+              // Check pit
+              const pitPairIdx = config.pairs.findIndex(p => p.pit.side === side && p.pit.pos === pos);
+              if (pitPairIdx >= 0) {
+                if (state.filledPits[pitPairIdx]) {
+                  cell.classList.add('filled-pit');
+                  cell.title = '填平的深渊 (已成平坦路基)';
+                } else {
+                  cell.classList.add('pit');
+                  cell.textContent = config.pairs[pitPairIdx].id;
+                  cell.title = '深渊 ' + config.pairs[pitPairIdx].id + ' (推箱填平)';
+                }
+              }
+
+              // Check pillar
+              const pillarPairIdx = config.pairs.findIndex(p => p.pillar.side === side && p.pillar.pos === pos);
+              if (pillarPairIdx >= 0) {
+                if (state.filledPits[pillarPairIdx]) {
+                  cell.classList.add('pillar');
+                  cell.textContent = config.pairs[pillarPairIdx].id;
+                  cell.title = '对界立柱 ' + config.pairs[pillarPairIdx].id + ' (已升起，实体阻挡)';
+                } else {
+                  cell.classList.add('pillar-target');
+                  const lbl = document.createElement('span');
+                  lbl.className = 'pillar-target-label';
+                  lbl.textContent = config.pairs[pillarPairIdx].id;
+                  cell.appendChild(lbl);
+                  cell.title = '对界立柱预定点 ' + config.pairs[pillarPairIdx].id + ' (深渊填平后在此升起石柱)';
+                }
+              }
+
+              // Check goal
+              if (board.goals.includes(pos)) {
+                cell.classList.add('goal');
+              }
+
+              // Check entities
+              if (pos === player) {
+                const pEl = document.createElement('div');
+                pEl.className = 'entity-player';
+                cell.appendChild(pEl);
+              } else if (boxes.includes(pos)) {
+                const bEl = document.createElement('div');
+                bEl.className = 'entity-box';
+                if (board.goals.includes(pos)) bEl.classList.add('on-goal');
+                cell.appendChild(bEl);
+              }
+            }
+            grid.appendChild(cell);
+          }
+        }
+      }
+
+      if (isSolved(config, state)) {
+        document.getElementById('solvedBanner').style.display = 'flex';
+      } else {
+        document.getElementById('solvedBanner').style.display = 'none';
+      }
+    }
+
+    function doMove(d) {
+      if (replayTimer) {
+        // Smoothly pause replay if manual input is received
+        pausePlay();
+      }
+      const res = step(config, state, d);
+      if (res.blockedFill) {
+        document.getElementById('msgToast').textContent = '⚠️ 对界立柱位置被占用，推坑动作被安全拒绝！';
+        setTimeout(() => { document.getElementById('msgToast').textContent = ''; }, 2000);
+      }
+      if (res.changed) {
+        state = res.next;
+        history.push(JSON.parse(JSON.stringify(state)));
+        render();
+      }
+    }
+
+    function undo() {
+      if (replayTimer) {
+        pausePlay();
+      }
+      if (history.length > 1) {
+        history.pop();
+        state = JSON.parse(JSON.stringify(history[history.length - 1]));
+        if (replayStepIdx > 0) replayStepIdx--;
+        document.getElementById('msgToast').textContent = '';
+        document.getElementById('replayStatus').textContent = '待命 (撤销)';
+        render();
+      }
+    }
+
+    function reset() {
+      if (replayTimer) {
+        clearInterval(replayTimer);
+        replayTimer = null;
+      }
+      replayStepIdx = 0;
+      updatePlayButtonUI('stopped');
+      state = JSON.parse(JSON.stringify(config.initial));
+      history = [JSON.parse(JSON.stringify(state))];
+      document.getElementById('msgToast').textContent = '';
+      document.getElementById('replayStatus').textContent = '已重置';
+      render();
+    }
+
+    function startReplayInterval() {
+      const sol = DATA.levels[currentLevelIndex].solution;
+      const delay = SPEED_DELAYS[replaySpeed] || 250;
+
+      if (replayTimer) clearInterval(replayTimer);
+      updatePlayButtonUI('playing');
+
+      replayTimer = setInterval(() => {
+        if (replayStepIdx >= sol.length) {
+          stopPlay();
+          return;
+        }
+        const d = sol[replayStepIdx++];
+        const res = step(config, state, d);
+        state = res.next;
+        history.push(JSON.parse(JSON.stringify(state)));
+        document.getElementById('replayStatus').textContent = '回放中 (' + replayStepIdx + '/' + sol.length + ')';
+        render();
+
+        if (replayStepIdx >= sol.length) {
+          stopPlay();
+        }
+      }, delay);
+    }
+
+    function playSolution() {
+      const sol = DATA.levels[currentLevelIndex].solution;
+      if (!sol) return;
+
+      if (replayTimer) {
+        pausePlay();
+        return;
+      }
+
+      // If at end or already solved, reset first
+      if (replayStepIdx >= sol.length || isSolved(config, state)) {
+        state = JSON.parse(JSON.stringify(config.initial));
+        history = [JSON.parse(JSON.stringify(state))];
+        replayStepIdx = 0;
+      }
+
+      startReplayInterval();
+    }
+
+    function pausePlay() {
+      if (replayTimer) {
+        clearInterval(replayTimer);
+        replayTimer = null;
+      }
+      updatePlayButtonUI('paused');
+      const sol = DATA.levels[currentLevelIndex].solution;
+      document.getElementById('replayStatus').textContent = '已暂停 (' + replayStepIdx + '/' + (sol ? sol.length : '-') + ')';
+    }
+
+    function stopPlay() {
+      if (replayTimer) {
+        clearInterval(replayTimer);
+        replayTimer = null;
+      }
+      updatePlayButtonUI('stopped');
+      document.getElementById('replayStatus').textContent = isSolved(config, state) ? '推演达成' : '已停止';
+    }
+
+    function stepForward() {
+      pausePlay();
+      const sol = DATA.levels[currentLevelIndex].solution;
+      if (!sol) return;
+
+      if (replayStepIdx >= sol.length || isSolved(config, state)) {
+        document.getElementById('msgToast').textContent = '已到达参考解末尾或已通关';
+        setTimeout(() => { document.getElementById('msgToast').textContent = ''; }, 1500);
+        return;
+      }
+
+      const d = sol[replayStepIdx++];
+      const res = step(config, state, d);
+      if (res.blockedFill) {
+        document.getElementById('msgToast').textContent = '⚠️ 对界立柱位置被占用，推坑动作被安全拒绝！';
+        setTimeout(() => { document.getElementById('msgToast').textContent = ''; }, 2000);
+      }
+      state = res.next;
+      history.push(JSON.parse(JSON.stringify(state)));
+      document.getElementById('replayStatus').textContent = '单步 (' + replayStepIdx + '/' + sol.length + ')';
+      render();
+
+      if (replayStepIdx >= sol.length) {
+        updatePlayButtonUI('stopped');
+      } else {
+        updatePlayButtonUI('paused');
+      }
+    }
+
+    function toggleSpeed() {
+      if (replaySpeed === 1) replaySpeed = 2;
+      else if (replaySpeed === 2) replaySpeed = 4;
+      else replaySpeed = 1;
+
+      document.getElementById('btnSpeed').textContent = '⚡ 速度: ' + replaySpeed + 'x';
+
+      if (replayTimer) {
+        startReplayInterval();
+      }
+    }
+
+    function prevLevel() {
+      const newIdx = (currentLevelIndex - 1 + DATA.levels.length) % DATA.levels.length;
+      loadLevel(newIdx, true);
+    }
+
+    function nextLevel() {
+      const newIdx = (currentLevelIndex + 1) % DATA.levels.length;
+      loadLevel(newIdx, true);
+    }
+
+    // Keyboard listeners
+    window.addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (['ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); doMove('U'); }
+      else if (['ArrowDown', 'KeyS'].includes(e.code)) { e.preventDefault(); doMove('D'); }
+      else if (['ArrowLeft', 'KeyA'].includes(e.code)) { e.preventDefault(); doMove('L'); }
+      else if (['ArrowRight', 'KeyD'].includes(e.code)) { e.preventDefault(); doMove('R'); }
+      else if (e.code === 'KeyZ') { e.preventDefault(); undo(); }
+      else if (e.code === 'KeyR') { e.preventDefault(); reset(); }
+      else if (e.code === 'Space') { e.preventDefault(); playSolution(); }
+      else if (e.code === 'BracketLeft') { e.preventDefault(); prevLevel(); }
+      else if (e.code === 'BracketRight') { e.preventDefault(); nextLevel(); }
+    });
+
+    // Tier Tabs init
+    document.querySelectorAll('.tier-tab-btn').forEach(btn => {
+      btn.onclick = () => setTierFilter(btn.dataset.tier, true);
+    });
+
+    // Pool Switching & Level Buttons rendering
+    function updateTierTabs() {
+      const meta = currentPool === 'primary' ? TIER_META_PRIMARY : TIER_META_SECONDARY;
+      const count = DATA.levels.length;
+      document.querySelector('.tier-tab-btn[data-tier="all"]').textContent = '全部关卡 (1–' + count + ')';
+      document.querySelector('.tier-tab-btn[data-tier="1"]').textContent = meta[1].name + ' (' + meta[1].range + ')';
+      document.querySelector('.tier-tab-btn[data-tier="2"]').textContent = meta[2].name + ' (' + meta[2].range + ')';
+      document.querySelector('.tier-tab-btn[data-tier="3"]').textContent = meta[3].name + ' (' + meta[3].range + ')';
+      document.querySelector('.tier-tab-btn[data-tier="4"]').textContent = meta[4].name + ' (' + meta[4].range + ')';
+      document.getElementById('poolBadge').textContent = currentPool === 'primary' ? '机制试验 · 正选 20 关体系' : '机制试验 · 100 关海量扩展池';
+    }
+
+    function renderLevelButtons() {
+      const nav = document.getElementById('levelNav');
+      nav.innerHTML = '';
+      DATA.levels.forEach((lvl, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'level-btn';
+        btn.dataset.tier = String(lvl.tier);
+        btn.dataset.idx = String(idx);
+        const num = currentPool === 'primary' ? (idx + 1) : (lvl.id.replace(/^ch6-sec-0*/, '') || (idx + 1));
+        const label = currentPool === 'primary'
+          ? '6-' + num
+          : '6-E' + String(num).padStart(2, '0');
+        btn.dataset.displayLabel = label;
+        btn.dataset.levelId = lvl.id;
+        btn.textContent = label;
+        btn.title = lvl.id.toUpperCase() + ': ' + lvl.title + ' (' + lvl.solutionLength + '步)';
+        btn.setAttribute('aria-label', lvl.title);
+        btn.onclick = () => loadLevel(idx, true);
+        nav.appendChild(btn);
+      });
+      setTierFilter(currentTierFilter, false);
+    }
+
+    function switchPool(pool) {
+      if (currentPool === pool) return;
+      currentPool = pool;
+      DATA = pool === 'primary' ? DATA_PRIMARY : DATA_SECONDARY;
+      document.getElementById('btnPoolPrimary').classList.toggle('active', pool === 'primary');
+      document.getElementById('btnPoolSecondary').classList.toggle('active', pool === 'secondary');
+      updateTierTabs();
+      renderLevelButtons();
+      loadLevel(0, true);
+    }
+
+    document.getElementById('btnPoolPrimary').onclick = () => switchPool('primary');
+    document.getElementById('btnPoolSecondary').onclick = () => switchPool('secondary');
+
+    renderLevelButtons();
+    updateTierTabs();
+
+    // Control buttons
+    document.getElementById('btnUndo').onclick = undo;
+    document.getElementById('btnReset').onclick = reset;
+    document.getElementById('btnPlaySolution').onclick = playSolution;
+    document.getElementById('btnStep').onclick = stepForward;
+    document.getElementById('btnSpeed').onclick = toggleSpeed;
+    document.getElementById('btnPrev').onclick = prevLevel;
+    document.getElementById('btnNext').onclick = nextLevel;
+    document.getElementById('btnBannerNext').onclick = nextLevel;
+
+    // Initial load
+    const initHash = (location.hash || '').replace('#', '').toLowerCase();
+    const initIdx = DATA.levels.findIndex(l => l.id.toLowerCase() === initHash);
+    loadLevel(initIdx >= 0 ? initIdx : 0, false);
+  </script>
+<script src="./assets/frame.js" data-chapter="6"></script></body>
+</html>

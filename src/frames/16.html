@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第16章 · 磁吸双工：推拉粘性箱 (Push-Pull Sticky Box)</title>
+  <style>
+    :root {
+      --bg-color: #e7e0d3;
+      --card-bg: #f4efe5;
+      --text-main: #2b2926;
+      --text-sub: #70675d;
+      --wall-color: #5b554d;
+      --floor-color: #ded6c8;
+      --player-a: #cc7151;
+      --player-b: #558bb4;
+      --box-color: #c68d54;
+      --goal-color: #e8c675;
+      --accent: #2b2926;
+
+      --tier-1-color: #2e7d32;
+      --tier-1-bg: #f1f8f3;
+      --tier-1-border: #a9dfbf;
+
+      --tier-2-color: #286480;
+      --tier-2-bg: #ebf5fb;
+      --tier-2-border: #aed6f1;
+
+      --tier-3-color: #cc7151;
+      --tier-3-bg: #fef5e7;
+      --tier-3-border: #f9e79f;
+
+      --tier-4-color: #6a5b9b;
+      --tier-4-bg: #f4ecf7;
+      --tier-4-border: #d2b4de;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px 16px 40px;
+    }
+    main { max-width: 1120px; width: 100%; }
+    header { text-align: center; margin-bottom: 18px; }
+    .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .back-link {
+      font-size: 13px;
+      color: var(--text-sub);
+      text-decoration: none;
+      padding: 4px 10px;
+      border: 1px solid #d0c8b8;
+      border-radius: 6px;
+      background: var(--card-bg);
+    }
+    h1 { font-size: 26px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      background: #e1ecf4;
+      color: #2c3e50;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .subtitle { font-size: 13px; color: var(--text-sub); line-height: 1.5; margin-bottom: 14px; }
+
+    .pool-nav {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .pool-btn {
+      background: #fdfaf4;
+      border: 1px solid #b8ae9e;
+      color: #70675d;
+      padding: 5px 14px;
+      border-radius: 3px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .pool-btn.active, .pool-btn:hover {
+      background: #2b2926;
+      color: #f7f2e9;
+      border-color: #2b2926;
+    }
+
+    .tier-nav { display: flex; gap: 6px; margin: 0 0 10px; flex-wrap: wrap; }
+    .tier-tab-btn {
+      background: #fdfaf4;
+      border: 1px solid #b8ae9e;
+      color: #70675d;
+      padding: 4px 10px;
+      border-radius: 3px;
+      font-size: 11px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .tier-tab-btn.active, .tier-tab-btn:hover {
+      background: #2b2926;
+      color: #f7f2e9;
+      border-color: #2b2926;
+    }
+    .level-nav {
+      display: flex;
+      gap: 6px 8px;
+      flex-wrap: wrap;
+      padding: 8px 0 14px;
+      border-bottom: 1px solid #b8ae9e;
+      margin-bottom: 14px;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+    .level-btn {
+      min-width: 48px;
+      height: 32px;
+      padding: 0 8px;
+      border: 1px solid #b8ae9e;
+      background: #fdfaf4;
+      color: #70675d;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 2px;
+      cursor: pointer;
+    }
+    .level-btn.active, .level-btn:hover {
+      border-color: #2b2926;
+      background: #2b2926;
+      color: #f7f2e9;
+    }
+    .main-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #f4efe5;
+      border: 1px solid #b8ae9e;
+      border-radius: 4px;
+      padding: 24px 20px 20px;
+      box-shadow: 0 14px 36px #685c4b22;
+      width: 100%;
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #e2d9c8;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .level-info { display: flex; flex-direction: column; gap: 4px; max-width: 600px; }
+    .level-badge-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .tier-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .tier-tag.tier-1 { background: var(--tier-1-bg); color: var(--tier-1-color); border: 1px solid var(--tier-1-border); }
+    .tier-tag.tier-2 { background: var(--tier-2-bg); color: var(--tier-2-color); border: 1px solid var(--tier-2-border); }
+    .tier-tag.tier-3 { background: var(--tier-3-bg); color: var(--tier-3-color); border: 1px solid var(--tier-3-border); }
+    .tier-tag.tier-4 { background: var(--tier-4-bg); color: var(--tier-4-color); border: 1px solid var(--tier-4-border); }
+    .rule-tag { font-size: 11px; color: var(--text-sub); background: #e9e2d4; padding: 2px 6px; border-radius: 4px; }
+    .level-info h2 { font-size: 20px; color: var(--text-main); }
+    .level-info p { font-size: 13px; color: var(--text-sub); line-height: 1.45; }
+    .step-metrics { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .metric-card {
+      background: #fbf9f5;
+      border: 1px solid #e5dfd5;
+      border-radius: 8px;
+      padding: 6px 12px;
+      text-align: center;
+      min-width: 78px;
+    }
+    .metric-label { font-size: 11px; color: var(--text-sub); display: block; margin-bottom: 2px; }
+    .metric-val { font-size: 16px; font-weight: 700; color: var(--text-main); }
+
+    .boards-container {
+      display: flex;
+      gap: 32px;
+      justify-content: center;
+      align-items: flex-start;
+      margin: 12px 0 16px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+    .board-wrapper { display: flex; flex-direction: column; align-items: center; }
+    .board-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+    .board-a .board-title { color: var(--player-a); }
+    .board-b .board-title { color: var(--player-b); }
+
+    .grid {
+      display: grid;
+      border: 4px solid #514c43;
+      background: #cfc5b5;
+      position: relative;
+    }
+    .cell {
+      width: 42px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      position: relative;
+      background-color: #ded6c8;
+      border-right: 1px solid #b6ab9c;
+      border-bottom: 1px solid #b6ab9c;
+      user-select: none;
+      overflow: hidden;
+    }
+    .cell.slide-active-cell {
+      overflow: visible !important;
+      z-index: 25 !important;
+    }
+    .board-b .cell:not(.wall) { background-color: #d0dde0; }
+    .cell.wall {
+      background: #5b554d;
+      border-color: #423d37;
+      box-shadow: inset 0 0 0 2px #6b645a;
+    }
+    .cell.ice-tile {
+      background-color: #cffafe !important;
+      background-image: linear-gradient(135deg, rgba(255,255,255,0.6) 0 30%, transparent 30% 70%, rgba(14,165,233,0.2) 70%);
+      border: 1px solid #38bdf8;
+    }
+    .ice-badge {
+      position: absolute;
+      top: 1px;
+      left: 2px;
+      font-size: 10px;
+      color: #0284c7;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .cell.fragile-intact {
+      background-color: #f6ddcc !important;
+      background-image: repeating-linear-gradient(135deg, rgba(160,64,0,0.18) 0 4px, transparent 4px 8px);
+      border: 1px dashed #a04000;
+    }
+    .cell.fragile-collapsed {
+      background: #1b2631 !important;
+      box-shadow: inset 0 3px 7px rgba(0,0,0,0.75);
+      color: #95a5a6;
+      animation: fragileCrumble 300ms ease-out both;
+    }
+    @keyframes fragileCrumble {
+      0% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    .fragile-label {
+      position: absolute;
+      top: 1px;
+      right: 2px;
+      font-size: 9px;
+      color: #a04000;
+      font-weight: 700;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .cell.gate-closed {
+      background: #7f1d1d !important;
+      border: 2px solid #ef4444;
+      color: #fecaca;
+    }
+    .cell.gate-open {
+      background-color: #dcfce7 !important;
+      border: 2px dashed #16a34a;
+    }
+    .cell.plate-tile {
+      box-shadow: inset 0 0 0 2px #0284c7;
+    }
+    .gate-badge {
+      position: absolute;
+      bottom: 1px;
+      left: 2px;
+      font-size: 9px;
+      font-weight: 800;
+      background: #0284c7;
+      color: #fff;
+      padding: 0 3px;
+      border-radius: 2px;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .cell.goal::after {
+      content: '';
+      width: 42%;
+      height: 42%;
+      border-radius: 50%;
+      background: #e8c675;
+      border: 3px solid #8a7251;
+      position: absolute;
+      z-index: 1;
+    }
+    .entity-player {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      z-index: 5;
+      border: 2px solid #432d27;
+      box-shadow: 1px 2px 0 #39251c55;
+      position: relative;
+    }
+    .board-a .entity-player { background: #cc7151; }
+    .board-b .entity-player { background: #558bb4; border-color: #1f4d70; }
+
+    .entity-box {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, #d97706 0 47%, #b45309 48% 52%, #f59e0b 53%);
+      border-radius: 4px;
+      border: 2px solid #7c2d12;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: #fff;
+      font-weight: bold;
+      box-shadow: 0 0 0 2px rgba(220,38,38,0.35);
+      position: relative;
+    }
+    .entity-box::before {
+      content: '🧲';
+      font-size: 11px;
+    }
+    .entity-box.adjacent-magnetic {
+      box-shadow: 0 0 0 3px #ef4444, 0 0 10px rgba(239,68,68,0.7) !important;
+      animation: magneticPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes magneticPulse {
+      0%, 100% { filter: drop-shadow(0 0 2px #ef4444); }
+      50% { filter: drop-shadow(0 0 6px #ef4444); }
+    }
+    .entity-box.on-goal {
+      background: #2e7d32;
+      border-color: #1e6b23;
+    }
+    .entity-box.on-goal::before {
+      content: '✓';
+      font-size: 14px;
+      color: #fff;
+    }
+
+    /* 磁吸拉箱拖曳光晕与波纹 (Magnetic Pull Aura) */
+    .entity-box.is-magnetically-pulled {
+      box-shadow: 0 0 12px #ef4444, 0 0 20px rgba(239,68,68,0.6) !important;
+    }
+    .magnetic-snap-ripple {
+      position: absolute;
+      inset: -4px;
+      border: 2px dashed #f59e0b;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 10;
+      animation: snapRipple 320ms ease-out both;
+    }
+    @keyframes snapRipple {
+      0% { transform: scale(0.6); opacity: 1; }
+      100% { transform: scale(1.3); opacity: 0; }
+    }
+
+    .msg-toast {
+      min-height: 24px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #b91c1c;
+      margin: 4px 0 8px;
+      text-align: center;
+    }
+    .solved-banner {
+      background: #f1f8f3;
+      color: #1e6b23;
+      border: 1px solid #a9dfbf;
+      padding: 10px 20px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 700;
+      margin: 8px 0;
+      display: none;
+      align-items: center;
+      gap: 16px;
+    }
+    .solved-banner button {
+      background: #1e6b23;
+      color: #fff;
+      border: none;
+      padding: 4px 12px;
+      border-radius: 2px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .controls-panel {
+      margin-top: 10px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn {
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid #aaa092;
+      background: #f3ede2;
+      color: #504a42;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 3px;
+    }
+    .btn.btn-primary {
+      background: #2b2926;
+      color: #f7f2e9;
+      border-color: #2b2926;
+    }
+    .key-legend {
+      margin-top: 18px;
+      font-size: 12px;
+      color: var(--text-sub);
+      display: flex;
+      gap: 16px;
+      border-top: 1px solid #e2d9c8;
+      padding-top: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="header-top">
+      <div class="badge">第 16 章 · 磁吸双工 (315关双池题库)</div>
+      <a class="back-link" href="index.html">返回主站 ↗</a>
+    </div>
+    <h1>第十六章：磁吸双工 · 推拉粘性箱</h1>
+    <p class="subtitle">
+      正向推箱 + 后退吸拉 (推拉粘性箱) · 同体推拉列车 · 垂直侧移脱钩拆解死锁
+    </p>
+  </header>
+
+  <nav class="pool-nav" id="poolNav">
+    <button class="pool-btn active" id="btnPoolPrimary" onclick="switchPool('primary')">⭐ 正选关卡 (15关)</button>
+    <button class="pool-btn" id="btnPoolSecondary" onclick="switchPool('secondary')">🔥 300关扩充题库</button>
+  </nav>
+
+  <nav class="tier-nav" id="tierNav">
+    <button class="tier-tab-btn active" data-tier="all">全部关卡</button>
+    <button class="tier-tab-btn" data-tier="1">Tier 1 · 一推一拉镜像共舞</button>
+    <button class="tier-tab-btn" data-tier="2">Tier 2 · 死角救箱与侧移脱钩</button>
+    <button class="tier-tab-btn" data-tier="3">Tier 3 · 冰边垂钓与碎砖</button>
+    <button class="tier-tab-btn" data-tier="4">Tier 4 · 极光磁闸与死角开门</button>
+  </nav>
+
+  <div class="level-nav" id="levelNav"></div>
+
+  <div class="main-stage">
+    <div class="status-bar">
+      <div class="level-info">
+        <div class="level-badge-row">
+          <span class="tier-tag tier-1" id="tierBadge">Tier 1</span>
+          <span class="rule-tag" id="mappingBadge">镜像: vertical</span>
+          <span class="rule-tag" id="cfBadge">消融认证: noPull:UNSOLVABLE</span>
+        </div>
+        <h2 id="levelTitle">16-1</h2>
+        <p id="levelDesc"></p>
+      </div>
+      <div class="step-metrics">
+        <div class="metric-card">
+          <span class="metric-label">当前步数</span>
+          <span class="metric-val" id="stepCount">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">最短解步数</span>
+          <span class="metric-val" id="refSteps">-</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">磁吸牵引次数</span>
+          <span class="metric-val" id="pullMetric">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">推演状态</span>
+          <span class="metric-val" id="replayStatus" style="font-size:13px;">待命</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="boards-container">
+      <div class="board-wrapper board-a">
+        <div class="board-title">现实世界 P (左侧)</div>
+        <div class="grid" id="gridA"></div>
+      </div>
+      <div class="board-wrapper board-b">
+        <div class="board-title">镜像世界 Q (右侧)</div>
+        <div class="grid" id="gridB"></div>
+      </div>
+    </div>
+
+    <div class="msg-toast" id="msgToast"></div>
+    <div class="solved-banner" id="solvedBanner">
+      <span>🎉 恭喜通关！磁吸推拉完美就位</span>
+      <button id="btnBannerNext">下一关 →</button>
+    </div>
+
+    <div class="controls-panel">
+      <button class="btn" id="btnPrev">← 上一关 ([)</button>
+      <button class="btn" id="btnUndo">↶ 撤销 (Z)</button>
+      <button class="btn" id="btnReset">↺ 重开 (R)</button>
+      <button class="btn btn-primary" id="btnPlaySolution">▶ 播放最短解 (Space)</button>
+      <button class="btn" id="btnStep">⏭ 单步前进</button>
+      <button class="btn" id="btnNext">下一关 (]) →</button>
+    </div>
+
+    <div class="key-legend">
+      <div><b>🧲 磁吸箱</b>: 正向推进 / 后退吸拉出死角 / 垂直于箱子的侧向迈步可脱钩自由移动</div>
+      <div><b>❄ 冰面</b>: 冰边垂钓 (站在岸边拉箱上岸，或推入冰面滑行)</div>
+      <div><b>裂纹格 (碎)</b>: 脆弱碎砖 (可被后退拉箱同步接力占位暂不塌陷)</div>
+      <div><b>蓝框/红门 (G1)</b>: 跨界共轭压板与死角开门回收</div>
+    </div>
+  </div>
+</main>
+
+<!--POOL_SCRIPT-->
+<script>
+const DATA_PRIMARY = window.__mirrorPool.data;
+const DATA_SECONDARY = window.__mirrorPool.data;
+let currentPool = 'primary';
+let DATA = DATA_PRIMARY;
+
+/**
+ * CG-STICKY-BOX-1: Authoritative rule engine for Chapter 16
+ * "磁吸双工 · 推拉粘性箱" (Push-Pull Sticky Box)
+ *
+ * Core Mechanics:
+ * 1. Dual boards (side 0 = Reality P, side 1 = Mirror Q) with synchronized directional input
+ *    and independent local settlement (vertical / slash / backslash / identity).
+ * 2. Push-Pull Sticky Boxes:
+ *    - Every box (`$` / `*`) on both boards is a Magnetic Sticky Box.
+ *    - For a move in direction `d = (dx, dy)` from player position `P`:
+ *      a) Target cell `dest = P + d`, trailing cell `behind = P - d`.
+ *      b) Case A (`dest` has no box):
+ *         - If `dest` is blocked (wall, closed gate, collapsed pit), move fails.
+ *         - Otherwise player moves `P -> dest`.
+ *         - Pull Check: If `behind` contains a Sticky Box (and `!options.noPull`),
+ *           that Sticky Box is magnetically pulled into `P`!
+ *      c) Case B (`dest` has a box `B_front`):
+ *         - Check `beyond = dest + d`. If `beyond` is blocked or has a box, push fails.
+ *         - Otherwise `B_front` is pushed `dest -> beyond`, and player moves `P -> dest`.
+ *         - Simultaneous Push-Pull Train: If `behind` also contains a Sticky Box `B_back`
+ *           (and `!options.noPull`), `B_back` is simultaneously pulled into `P`!
+ *      d) Sideways Detach (侧移脱钩):
+ *         - Any Sticky Box orthogonally adjacent to `P` that is perpendicular to `d`
+ *           (not at `behind = P - d` and not at `dest = P + d`) is NOT pulled when the player
+ *           moves along `d`, allowing tactical detachment.
+ * 3. Fusion Gadgets:
+ *    - `ice`: array of `{ side, x, y }` (Ch14 冰边垂钓 — entities pushed/pulled/stepping onto an ice tile
+ *      continue sliding along `d` until landing on dry floor or hitting an obstacle).
+ *    - `fragile`: array of `{ side, x, y }` (Auxiliary Gadget I — walkable once; collapses into an
+ *      impassable pit when an entity leaves it and it becomes unoccupied after the step).
+ *    - `gates`: array of `{ id, plate: { side, x, y }, gate: { side, x, y } }` (Ch7 死角压板回收 —
+ *      pressure plate holds open the conjugate gate; sticky boxes pushed into dead-end plates
+ *      can be pulled back out!).
+ */
+
+const RULE_VERSION = 'CG-STICKY-BOX-1';
+const DIRS = ['U', 'D', 'L', 'R'];
+const MAPS = {
+  identity: [0, 1, 2, 3],
+  vertical: [0, 1, 3, 2],
+  slash: [3, 2, 0, 1],
+  backslash: [2, 3, 1, 0]
+};
+const VECTORS = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0]
+];
+
+const normalizeWorld = (w) => [w[0], ...w.slice(1).sort((a, b) => a - b)];
+
+function compile(level) {
+  if (
+    level.ruleVersion !== RULE_VERSION ||
+    !Array.isArray(level.boards) ||
+    level.boards.length !== 2 ||
+    !Object.hasOwn(MAPS, level.mapping || 'vertical')
+  ) {
+    throw new Error('Invalid CG-STICKY-BOX-1 level configuration');
+  }
+
+  const mappingKey = level.mapping || 'vertical';
+  const boards = level.boards.map((rows, side) => {
+    if (
+      !Array.isArray(rows) ||
+      !rows.length ||
+      typeof rows[0] !== 'string' ||
+      !rows[0].length ||
+      rows.some((r) => typeof r !== 'string' || r.length !== rows[0].length)
+    ) {
+      throw new Error(`Rectangular XSB required for board ${side}`);
+    }
+    const width = rows[0].length;
+    const height = rows.length;
+    const floor = new Set();
+    const goals = [];
+    const boxes = [];
+    let player;
+
+    rows.forEach((row, y) =>
+      [...row].forEach((ch, x) => {
+        if (!'# .@$*+'.includes(ch)) {
+          throw new Error(`Invalid XSB char '${ch}' at side ${side} (${x},${y})`);
+        }
+        if (ch === '#') return;
+        const pos = y * width + x;
+        floor.add(pos);
+        if ('.*+'.includes(ch)) goals.push(pos);
+        if ('$*'.includes(ch)) boxes.push(pos);
+        if ('@+'.includes(ch)) {
+          if (player !== undefined) throw new Error(`Multiple players on board ${side}`);
+          player = pos;
+        }
+      })
+    );
+
+    if (player === undefined) throw new Error(`Missing player on board ${side}`);
+    if (!boxes.length || boxes.length !== goals.length) {
+      throw new Error(`Board ${side} box count (${boxes.length}) must match goal count (${goals.length})`);
+    }
+
+    const neighbors = {};
+    for (const pos of floor) {
+      neighbors[pos] = VECTORS.map(([dx, dy]) => {
+        const x = (pos % width) + dx;
+        const y = Math.floor(pos / width) + dy;
+        const q = y * width + x;
+        return x >= 0 && x < width && y >= 0 && y < height && floor.has(q) ? q : -1;
+      });
+    }
+
+    return {
+      width,
+      height,
+      floor,
+      goals: goals.sort((a, b) => a - b),
+      neighbors,
+      initial: normalizeWorld([player, ...boxes])
+    };
+  });
+
+  const toPos = (side, x, y, label) => {
+    const b = boards[side];
+    if (!b || x < 0 || x >= b.width || y < 0 || y >= b.height) {
+      throw new Error(`Out of bounds ${label} at side ${side} (${x},${y})`);
+    }
+    const pos = y * b.width + x;
+    if (!b.floor.has(pos)) {
+      throw new Error(`${label} at side ${side} (${x},${y}) must be on non-wall floor`);
+    }
+    return { side, x, y, pos };
+  };
+
+  const ice = (level.ice || []).map((ic, idx) => {
+    const pt = toPos(ic.side, ic.x, ic.y, `Ice ${idx}`);
+    return { ...pt, index: idx };
+  });
+
+  const iceSets = [new Set(), new Set()];
+  for (const ic of ice) {
+    iceSets[ic.side].add(ic.pos);
+  }
+
+  const fragile = (level.fragile || []).map((f, idx) => {
+    const pt = toPos(f.side, f.x, f.y, `Fragile ${idx}`);
+    return { ...pt, index: idx };
+  });
+
+  const gates = (level.gates || []).map((g, idx) => {
+    const id = g.id || `G${idx + 1}`;
+    const plate = toPos(g.plate.side, g.plate.x, g.plate.y, `Gate ${id} plate`);
+    const gate = toPos(g.gate.side, g.gate.x, g.gate.y, `Gate ${id} gate`);
+    return { id, index: idx, plate, gate };
+  });
+
+  return {
+    id: level.id,
+    title: level.title,
+    ruleVersion: RULE_VERSION,
+    mappingKey,
+    mapping: MAPS[mappingKey],
+    boards,
+    ice,
+    iceSets,
+    fragile,
+    gates,
+    initial: {
+      worlds: [boards[0].initial.slice(), boards[1].initial.slice()],
+      collapsed: new Array(fragile.length).fill(false)
+    }
+  };
+}
+
+function stateKey(state) {
+  const w0 = normalizeWorld(state.worlds[0]).join(',');
+  const w1 = normalizeWorld(state.worlds[1]).join(',');
+  const col = state.collapsed.map((c) => (c ? '1' : '0')).join('');
+  return `${w0}|${w1}#${col}`;
+}
+
+function solved(compiled, state) {
+  for (let side = 0; side < 2; side++) {
+    const boxes = state.worlds[side].slice(1);
+    for (const g of compiled.boards[side].goals) {
+      if (!boxes.includes(g)) return false;
+    }
+  }
+  return true;
+}
+
+function isFragileCollapsedAt(compiled, state, side, pos) {
+  for (let i = 0; i < compiled.fragile.length; i++) {
+    const f = compiled.fragile[i];
+    if (f.side === side && f.pos === pos && state.collapsed[i]) return true;
+  }
+  return false;
+}
+
+function isIceAt(compiled, side, pos, options = {}) {
+  if (options.noIce) return false;
+  return compiled.iceSets[side].has(pos);
+}
+
+function gateSnapshot(compiled, state, options = {}) {
+  return compiled.gates.map((g) => {
+    if (options.allGatesOpen) return true;
+    if (options.allGatesClosed) return false;
+    const plateOccupied = state.worlds[g.plate.side].includes(g.plate.pos);
+    const gateOccupied = state.worlds[g.gate.side].includes(g.gate.pos);
+    return plateOccupied || gateOccupied;
+  });
+}
+
+function isBlockedCell(compiled, state, side, pos, openGates) {
+  if (pos < 0) return true;
+  if (isFragileCollapsedAt(compiled, state, side, pos)) return true;
+  for (let i = 0; i < compiled.gates.length; i++) {
+    const g = compiled.gates[i];
+    if (g.gate.side === side && g.gate.pos === pos && !openGates[i]) return true;
+  }
+  return false;
+}
+
+function slideEntityOnIce(compiled, state, side, startPos, dir, openGates, occupiedSet, traversed, options) {
+  let cur = startPos;
+  let slid = false;
+  const board = compiled.boards[side];
+  while (isIceAt(compiled, side, cur, options)) {
+    const nxt = board.neighbors[cur]?.[dir] ?? -1;
+    if (isBlockedCell(compiled, state, side, nxt, openGates) || occupiedSet.has(nxt)) {
+      break;
+    }
+    traversed.push(cur);
+    cur = nxt;
+    slid = true;
+  }
+  return { finalPos: cur, slid };
+}
+
+function settleSide(compiled, state, side, dir, openGates, options = {}) {
+  const world = state.worlds[side];
+  const board = compiled.boards[side];
+  const player = world[0];
+  const boxes = world.slice(1);
+  const dest = board.neighbors[player]?.[dir] ?? -1;
+  const oppDir = dir ^ 1;
+  const behind = board.neighbors[player]?.[oppDir] ?? -1;
+
+  if (isBlockedCell(compiled, state, side, dest, openGates)) {
+    return {
+      world: world.slice(),
+      moved: false,
+      pushed: false,
+      pulled: false,
+      detached: false,
+      slid: false,
+      traversed: []
+    };
+  }
+
+  // Check if any sticky box is orthogonally adjacent in a direction perpendicular to `dir`
+  const perpDirs = dir < 2 ? [2, 3] : [0, 1];
+  const hasPerpBox = perpDirs.some((pd) => {
+    const pCell = board.neighbors[player]?.[pd] ?? -1;
+    return pCell >= 0 && boxes.includes(pCell);
+  });
+
+  const traversed = [];
+  const frontBoxIdx = boxes.indexOf(dest);
+  const backBoxIdx = !options.noPull && behind >= 0 ? boxes.indexOf(behind) : -1;
+
+  // Case A: dest has no box
+  if (frontBoxIdx < 0) {
+    traversed.push(player);
+    // Other boxes (except the pulled backBox, which moves after player) block player ice-slide
+    const otherBoxes = boxes.filter((_, i) => i !== backBoxIdx);
+    const occForPlayer = new Set(otherBoxes);
+    const pSlide = slideEntityOnIce(
+      compiled,
+      state,
+      side,
+      dest,
+      dir,
+      openGates,
+      occForPlayer,
+      traversed,
+      options
+    );
+    const finalPlayer = pSlide.finalPos;
+
+    let pulled = false;
+    let bSlideFlag = false;
+    const nextBoxes = boxes.slice();
+
+    if (backBoxIdx >= 0) {
+      pulled = true;
+      traversed.push(behind);
+      const occForBack = new Set([finalPlayer, ...otherBoxes]);
+      const bSlide = slideEntityOnIce(
+        compiled,
+        state,
+        side,
+        player,
+        dir,
+        openGates,
+        occForBack,
+        traversed,
+        options
+      );
+      nextBoxes[backBoxIdx] = bSlide.finalPos;
+      bSlideFlag = bSlide.slid;
+    }
+
+    nextBoxes.sort((a, b) => a - b);
+    return {
+      world: [finalPlayer, ...nextBoxes],
+      moved: true,
+      pushed: false,
+      pulled,
+      detached: hasPerpBox,
+      slid: pSlide.slid || bSlideFlag,
+      traversed
+    };
+  }
+
+  // Case B: dest has a box B_front
+  const beyond = board.neighbors[dest]?.[dir] ?? -1;
+  if (isBlockedCell(compiled, state, side, beyond, openGates) || boxes.includes(beyond)) {
+    return {
+      world: world.slice(),
+      moved: false,
+      pushed: false,
+      pulled: false,
+      detached: false,
+      slid: false,
+      traversed: []
+    };
+  }
+
+  traversed.push(dest);
+  traversed.push(player);
+
+  const staticBoxes = boxes.filter((_, i) => i !== frontBoxIdx && i !== backBoxIdx);
+  // 1. Push front box from dest -> beyond (and slide on ice if applicable)
+  const occForFront = new Set([
+    ...staticBoxes,
+    ...(backBoxIdx >= 0 ? [behind] : [])
+  ]);
+  const fSlide = slideEntityOnIce(
+    compiled,
+    state,
+    side,
+    beyond,
+    dir,
+    openGates,
+    occForFront,
+    traversed,
+    options
+  );
+  const finalFrontBox = fSlide.finalPos;
+
+  // 2. Move player from P -> dest (and slide on ice if applicable, stopping behind finalFrontBox)
+  const occForPlayer = new Set([...staticBoxes, finalFrontBox]);
+  const pSlide = slideEntityOnIce(
+    compiled,
+    state,
+    side,
+    dest,
+    dir,
+    openGates,
+    occForPlayer,
+    traversed,
+    options
+  );
+  const finalPlayer = pSlide.finalPos;
+
+  // 3. Simultaneous Push-Pull Train: if behind has a Sticky Box, pull it into P
+  let pulled = false;
+  let bSlideFlag = false;
+  const nextBoxes = boxes.slice();
+  nextBoxes[frontBoxIdx] = finalFrontBox;
+
+  if (backBoxIdx >= 0) {
+    pulled = true;
+    traversed.push(behind);
+    const occForBack = new Set([...staticBoxes, finalFrontBox, finalPlayer]);
+    const bSlide = slideEntityOnIce(
+      compiled,
+      state,
+      side,
+      player,
+      dir,
+      openGates,
+      occForBack,
+      traversed,
+      options
+    );
+    nextBoxes[backBoxIdx] = bSlide.finalPos;
+    bSlideFlag = bSlide.slid;
+  }
+
+  nextBoxes.sort((a, b) => a - b);
+  return {
+    world: [finalPlayer, ...nextBoxes],
+    moved: true,
+    pushed: true,
+    pulled,
+    detached: hasPerpBox,
+    slid: fSlide.slid || pSlide.slid || bSlideFlag,
+    traversed
+  };
+}
+
+function transition(compiled, state, input, options = {}) {
+  const cmd = typeof input === 'number' ? input : DIRS.indexOf(input);
+  if (cmd < 0 || cmd >= 4) throw new Error(`Invalid input direction: ${input}`);
+
+  const openGates = gateSnapshot(compiled, state, options);
+  const dir0 = cmd;
+  const dir1 = options.identity ? cmd : compiled.mapping[cmd];
+
+  const res0 = settleSide(compiled, state, 0, dir0, openGates, options);
+  const res1 = settleSide(compiled, state, 1, dir1, openGates, options);
+
+  const nextWorlds = [res0.world, res1.world];
+  const nextCollapsed = state.collapsed.slice();
+
+  // Fragile tile collapse check: if an entity was on a fragile tile before (or slid across it),
+  // and no entity is on it after the move, it collapses into a pit!
+  const collapsedEvents = [];
+  if (!options.noFragile) {
+    for (let i = 0; i < compiled.fragile.length; i++) {
+      if (nextCollapsed[i]) continue;
+      const f = compiled.fragile[i];
+      const sideRes = f.side === 0 ? res0 : res1;
+      const wasOccupied =
+        state.worlds[f.side].includes(f.pos) || sideRes.traversed.includes(f.pos);
+      const isOccupiedNow = nextWorlds[f.side].includes(f.pos);
+      if (wasOccupied && !isOccupiedNow) {
+        nextCollapsed[i] = true;
+        collapsedEvents.push(f.index);
+      }
+    }
+  }
+
+  const changed = res0.moved || res1.moved || collapsedEvents.length > 0;
+  const simultaneousPushPull =
+    (res0.pushed || res1.pushed) && (res0.pulled || res1.pulled);
+
+  return {
+    state: {
+      worlds: nextWorlds,
+      collapsed: nextCollapsed
+    },
+    changed,
+    events: {
+      moved: [res0.moved, res1.moved],
+      pushed: [res0.pushed, res1.pushed],
+      pulled: [res0.pulled, res1.pulled],
+      detached: [res0.detached, res1.detached],
+      slid: [res0.slid, res1.slid],
+      simultaneousPushPull,
+      stall: res0.moved !== res1.moved,
+      collapsed: collapsedEvents
+    }
+  };
+}
+
+function step(compiled, state, input, options = {}) {
+  return transition(compiled, state, input, options).state;
+}
+
+function solveBFS(compiled, { maxStates = 250000, maxDepth = Infinity, options = {} } = {}) {
+  const init = {
+    worlds: [compiled.initial.worlds[0].slice(), compiled.initial.worlds[1].slice()],
+    collapsed: compiled.initial.collapsed.slice()
+  };
+  const states = [init];
+  const parents = [-1];
+  const moves = [''];
+  const depths = [0];
+  const seen = new Map([[stateKey(init), 0]]);
+
+  for (let head = 0; head < states.length; head++) {
+    const cur = states[head];
+    const d = depths[head];
+    if (solved(compiled, cur)) {
+      const path = [];
+      for (let idx = head; parents[idx] >= 0; idx = parents[idx]) {
+        path.push(moves[idx]);
+      }
+      return {
+        status: 'EXACT_OPTIMAL',
+        solution: path.reverse().join(''),
+        statesExpanded: states.length
+      };
+    }
+    if (d >= maxDepth) continue;
+
+    for (const dir of DIRS) {
+      const res = transition(compiled, cur, dir, options);
+      if (!res.changed) continue;
+      const k = stateKey(res.state);
+      if (seen.has(k)) continue;
+      if (states.length >= maxStates) {
+        return { status: 'CUTOFF', solution: null, statesExpanded: states.length };
+      }
+      seen.set(k, states.length);
+      states.push(res.state);
+      parents.push(head);
+      moves.push(dir);
+      depths.push(d + 1);
+    }
+  }
+
+  return { status: 'UNSOLVABLE', solution: null, statesExpanded: states.length };
+}
+
+function replayTrace(compiled, solution, options = {}) {
+  let state = {
+    worlds: [compiled.initial.worlds[0].slice(), compiled.initial.worlds[1].slice()],
+    collapsed: compiled.initial.collapsed.slice()
+  };
+  const steps = [];
+  let pullCount = 0;
+  let pushCount = 0;
+  let pushPullSimultaneous = 0;
+  let detachCount = 0;
+  let collapseCount = 0;
+  let slideCount = 0;
+  let stallCount = 0;
+  const pushes = [0, 0];
+  const pulls = [0, 0];
+
+  for (let i = 0; i < solution.length; i++) {
+    const dir = solution[i];
+    const res = transition(compiled, state, dir, options);
+    if (!res.changed) {
+      return { valid: false, reason: `No-op at step ${i + 1} (${dir})`, steps };
+    }
+    state = res.state;
+    if (res.events.pushed[0]) pushes[0]++;
+    if (res.events.pushed[1]) pushes[1]++;
+    if (res.events.pushed[0] || res.events.pushed[1]) pushCount++;
+
+    if (res.events.pulled[0]) pulls[0]++;
+    if (res.events.pulled[1]) pulls[1]++;
+    if (res.events.pulled[0] || res.events.pulled[1]) pullCount++;
+
+    if (res.events.simultaneousPushPull) pushPullSimultaneous++;
+    if (res.events.detached[0] || res.events.detached[1]) detachCount++;
+    if (res.events.slid[0] || res.events.slid[1]) slideCount++;
+    if (res.events.stall) stallCount++;
+    collapseCount += res.events.collapsed.length;
+
+    steps.push({ step: i + 1, input: dir, state, events: res.events });
+  }
+
+  return {
+    valid: true,
+    won: solved(compiled, state),
+    solutionLength: solution.length,
+    pullCount,
+    pushCount,
+    pushPullSimultaneous,
+    detachCount,
+    collapses: collapseCount,
+    collapseCount,
+    slideCount,
+    stallCount,
+    pushes,
+    pulls,
+    finalState: state,
+    steps
+  };
+}
+
+
+let currentLevelIndex = 0;
+let config = null;
+let state = null;
+let history = [];
+let totalPullsDone = 0;
+let replayTimer = null;
+let replayStepIdx = 0;
+
+function cloneSt(s) {
+  return {
+    worlds: [s.worlds[0].slice(), s.worlds[1].slice()],
+    collapsed: s.collapsed.slice()
+  };
+}
+
+function stopReplay() {
+  if (replayTimer) {
+    clearInterval(replayTimer);
+    replayTimer = null;
+  }
+  document.getElementById('btnPlaySolution').textContent = '▶ 播放最短解 (Space)';
+}
+
+function switchPool(pool) {
+  currentPool = pool;
+  DATA = pool === 'secondary' ? DATA_SECONDARY : DATA_PRIMARY;
+  document.getElementById('btnPoolPrimary').classList.toggle('active', pool === 'primary');
+  document.getElementById('btnPoolSecondary').classList.toggle('active', pool === 'secondary');
+  initNav();
+  loadLevel(0);
+}
+
+function loadLevel(idx) {
+  stopReplay();
+  replayStepIdx = 0;
+  currentLevelIndex = idx;
+  const lvl = DATA.levels[idx];
+  config = compile(lvl);
+  state = cloneSt(config.initial);
+  totalPullsDone = 0;
+  history = [{ state: cloneSt(state), pulls: 0 }];
+
+  const tierBadge = document.getElementById('tierBadge');
+  tierBadge.textContent = lvl.tierLabel || ('Tier ' + lvl.tier);
+  tierBadge.className = 'tier-tag tier-' + lvl.tier;
+
+  const mapText = lvl.mapping === 'slash' ? '斜镜 45° (U↔R, D↔L)' : '水平镜像 (L↔R, U/D同向)';
+  document.getElementById('mappingBadge').textContent = mapText;
+  const cfKeys = Object.entries(lvl.audit?.counterfactuals || {}).map(([k, v]) => k + ':' + v).join(' | ');
+  document.getElementById('cfBadge').textContent = '消融认证: ' + (cfKeys || 'noPull:UNSOLVABLE');
+
+  document.getElementById('levelTitle').textContent = lvl.title;
+  const is16_3 = (lvl.id === 'stk-03' || lvl.title?.includes('16-3') || (idx === 2 && currentPool === 'primary'));
+  const descEl = document.getElementById('levelDesc');
+  if (descEl) {
+    descEl.textContent = is16_3 ? (lvl.premise || '【推拉交替变向】窄巷内无法绕到箱子背后，必须先将磁吸箱牵引至中枢十字口，再借墙换位转为正向推进，完成多次推拉交替。') : '';
+    descEl.style.display = is16_3 ? '' : 'none';
+  }
+  document.getElementById('refSteps').textContent = lvl.solutionLength;
+  document.getElementById('replayStatus').textContent = '待命';
+  document.getElementById('msgToast').textContent = '';
+
+  document.querySelectorAll('.level-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', i === idx);
+  });
+
+  render(null);
+}
+
+function render(animData) {
+  document.getElementById('stepCount').textContent = history.length - 1;
+  document.getElementById('pullMetric').textContent = totalPullsDone;
+  const openGates = gateSnapshot(config, state);
+
+  for (let side = 0; side < 2; side++) {
+    const board = config.boards[side];
+    const grid = document.getElementById(side === 0 ? 'gridA' : 'gridB');
+    grid.style.gridTemplateColumns = 'repeat(' + board.width + ', 42px)';
+    grid.innerHTML = '';
+
+    const player = state.worlds[side][0];
+    const boxes = state.worlds[side].slice(1);
+    const sideAnim = animData ? animData.sides[side] : null;
+
+    const cellsByPos = new Map();
+    const animEntities = [];
+
+    // 计算玩家与箱子的正交邻接状态（显示磁力红光外框）
+    const adjBoxes = new Set();
+    for (const d of [0, 1, 2, 3]) {
+      const nb = board.neighbors[player]?.[d] ?? -1;
+      if (nb >= 0 && boxes.includes(nb)) adjBoxes.add(nb);
+    }
+
+    for (let y = 0; y < board.height; y++) {
+      for (let x = 0; x < board.width; x++) {
+        const pos = y * board.width + x;
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cellsByPos.set(pos, cell);
+
+        if (!board.floor.has(pos)) {
+          cell.classList.add('wall');
+        } else {
+          if (isIceAt(config, side, pos)) {
+            cell.classList.add('ice-tile');
+            const ib = document.createElement('span');
+            ib.className = 'ice-badge';
+            ib.textContent = '❄';
+            cell.appendChild(ib);
+          }
+
+          for (let i = 0; i < config.fragile.length; i++) {
+            const f = config.fragile[i];
+            if (f.side === side && f.pos === pos) {
+              if (state.collapsed[i]) {
+                cell.classList.add('fragile-collapsed');
+                cell.textContent = '坑';
+              } else {
+                cell.classList.add('fragile-intact');
+                const fl = document.createElement('span');
+                fl.className = 'fragile-label';
+                fl.textContent = '碎';
+                cell.appendChild(fl);
+              }
+            }
+          }
+
+          for (let i = 0; i < config.gates.length; i++) {
+            const g = config.gates[i];
+            if (g.plate.side === side && g.plate.pos === pos) {
+              cell.classList.add('plate-tile');
+              const gb = document.createElement('span');
+              gb.className = 'gate-badge';
+              gb.textContent = '板' + g.id;
+              cell.appendChild(gb);
+            }
+            if (g.gate.side === side && g.gate.pos === pos) {
+              cell.classList.add(openGates[i] ? 'gate-open' : 'gate-closed');
+              const gb = document.createElement('span');
+              gb.className = 'gate-badge';
+              gb.textContent = (openGates[i] ? '开' : '门') + g.id;
+              cell.appendChild(gb);
+            }
+          }
+
+          if (board.goals.includes(pos)) {
+            cell.classList.add('goal');
+          }
+
+          if (pos === player) {
+            const pEl = document.createElement('div');
+            pEl.className = 'entity-player';
+            cell.appendChild(pEl);
+            if (sideAnim && sideAnim.playerTrack) {
+              animEntities.push({
+                el: pEl,
+                track: sideAnim.playerTrack
+              });
+            }
+          } else if (boxes.includes(pos)) {
+            const bEl = document.createElement('div');
+            bEl.className = 'entity-box';
+            if (adjBoxes.has(pos)) bEl.classList.add('adjacent-magnetic');
+            if (board.goals.includes(pos)) bEl.classList.add('on-goal');
+            cell.appendChild(bEl);
+            if (sideAnim && sideAnim.boxTracks) {
+              const trk = sideAnim.boxTracks.find(t => t.toPos === pos);
+              if (trk) {
+                animEntities.push({
+                  el: bEl,
+                  track: trk
+                });
+              }
+            }
+          }
+        }
+        grid.appendChild(cell);
+      }
+    }
+
+    // 侧移脱钩光晕波纹
+    if (sideAnim && sideAnim.detached && cellsByPos.has(player)) {
+      const snapRipple = document.createElement('div');
+      snapRipple.className = 'magnetic-snap-ripple';
+      cellsByPos.get(player).appendChild(snapRipple);
+    }
+
+    // 物理推拉/滑移动画
+    for (const item of animEntities) {
+      const { el, track } = item;
+      const { fromPos, toPos, pulled, pushed, slid } = track;
+      const toCell = cellsByPos.get(toPos);
+      if (toCell) toCell.classList.add('slide-active-cell');
+
+      const pitchX = toCell ? (toCell.offsetWidth || 42) : 42;
+      const pitchY = toCell ? (toCell.offsetHeight || 42) : 42;
+      const w = board.width;
+
+      const fromX = fromPos % w, fromY = Math.floor(fromPos / w);
+      const toX = toPos % w, toY = Math.floor(toPos / w);
+      const dx = (fromX - toX) * pitchX;
+      const dy = (fromY - toY) * pitchY;
+
+      if (pulled) el.classList.add('is-magnetically-pulled');
+
+      el.animate([
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px)', offset: 0 },
+        { transform: 'translate(0px, 0px)', offset: 1 }
+      ], {
+        duration: (slid || pulled) ? 170 : 120,
+        easing: pulled ? 'cubic-bezier(0.16, 0.9, 0.26, 1)' : 'cubic-bezier(0.2, 0.85, 0.3, 1)',
+        fill: 'none'
+      });
+    }
+  }
+
+  document.getElementById('solvedBanner').style.display = solved(config, state) ? 'flex' : 'none';
+}
+
+function computeMoveAnimation(cfg, prevState, nextState, res) {
+  const sides = [];
+  for (let side = 0; side < 2; side++) {
+    const prevW = prevState.worlds[side];
+    const nextW = nextState.worlds[side];
+
+    const pFrom = prevW[0];
+    const pTo = nextW[0];
+    const playerTrack = pFrom !== pTo ? { fromPos: pFrom, toPos: pTo } : null;
+
+    const boxTracks = [];
+    const prevBoxes = prevW.slice(1);
+    const nextBoxes = nextW.slice(1);
+
+    for (let i = 0; i < nextBoxes.length; i++) {
+      const bTo = nextBoxes[i];
+      const bFrom = prevBoxes[i] ?? bTo;
+      if (bFrom !== bTo) {
+        boxTracks.push({
+          fromPos: bFrom,
+          toPos: bTo,
+          pulled: res.events.pulled[side],
+          pushed: res.events.pushed[side],
+          slid: res.events.slid[side]
+        });
+      }
+    }
+
+    sides.push({
+      side,
+      playerTrack,
+      boxTracks,
+      detached: res.events.detached[side]
+    });
+  }
+  return { sides };
+}
+
+function doMove(dir) {
+  stopReplay();
+  const prevState = cloneSt(state);
+  const res = transition(config, state, dir);
+  if (res.changed) {
+    state = res.state;
+    totalPullsDone += res.events.pullCount;
+    history.push({ state: cloneSt(state), pulls: totalPullsDone });
+    const animData = computeMoveAnimation(config, prevState, state, res);
+    const msgs = [];
+    if (res.events.simultaneousPushPullCount > 0) msgs.push('🚂 同体推拉列车：一侧推前箱 + 一侧吸后箱同步做功！');
+    else if (res.events.pullCount > 0) msgs.push('🧲 磁吸牵引：后退拉动粘性箱出死角！');
+    if (res.events.detached.some(Boolean)) msgs.push('✂️ 侧向迈步：成功脱离磁性吸附绕背！');
+    if (res.events.collapsed.length > 0) msgs.push('💥 脆弱碎砖坍塌为深坑！');
+    document.getElementById('msgToast').textContent = msgs.join('  ');
+    render(animData);
+  }
+}
+
+function undo() {
+  stopReplay();
+  if (history.length > 1) {
+    history.pop();
+    const top = history[history.length - 1];
+    state = cloneSt(top.state);
+    totalPullsDone = top.pulls;
+    if (replayStepIdx > 0) replayStepIdx--;
+    document.getElementById('msgToast').textContent = '';
+    render(null);
+  }
+}
+
+function reset() {
+  loadLevel(currentLevelIndex);
+}
+
+function playSolution() {
+  const sol = DATA.levels[currentLevelIndex].solution;
+  if (!sol) return;
+  if (replayTimer) {
+    stopReplay();
+    return;
+  }
+  if (replayStepIdx >= sol.length || solved(config, state)) {
+    loadLevel(currentLevelIndex);
+  }
+  document.getElementById('btnPlaySolution').textContent = '⏸ 暂停回放';
+  replayTimer = setInterval(() => {
+    if (replayStepIdx >= sol.length) {
+      stopReplay();
+      return;
+    }
+    const d = sol[replayStepIdx++];
+    const prevState = cloneSt(state);
+    const res = transition(config, state, d);
+    state = res.state;
+    totalPullsDone += res.events.pullCount;
+    history.push({ state: cloneSt(state), pulls: totalPullsDone });
+    const animData = computeMoveAnimation(config, prevState, state, res);
+    document.getElementById('replayStatus').textContent = '回放 ' + replayStepIdx + '/' + sol.length;
+    render(animData);
+    if (replayStepIdx >= sol.length) stopReplay();
+  }, 360);
+}
+
+function stepForward() {
+  stopReplay();
+  const sol = DATA.levels[currentLevelIndex].solution;
+  if (!sol || replayStepIdx >= sol.length) return;
+  const d = sol[replayStepIdx++];
+  const prevState = cloneSt(state);
+  const res = transition(config, state, d);
+  state = res.state;
+  totalPullsDone += res.events.pullCount;
+  history.push({ state: cloneSt(state), pulls: totalPullsDone });
+  const animData = computeMoveAnimation(config, prevState, state, res);
+  document.getElementById('replayStatus').textContent = '单步 ' + replayStepIdx + '/' + sol.length;
+  render(animData);
+}
+
+function initNav() {
+  const nav = document.getElementById('levelNav');
+  nav.innerHTML = '';
+  DATA.levels.forEach((lvl, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'level-btn';
+    btn.dataset.tier = String(lvl.tier);
+    btn.dataset.levelId = lvl.id;
+    btn.dataset.idx = String(idx);
+    const label = currentPool === 'secondary'
+      ? ('16-E' + String(idx + 1).padStart(2, '0'))
+      : ('16-' + (idx + 1));
+    btn.dataset.displayLabel = label;
+    btn.textContent = label;
+    btn.title = lvl.title + ' (' + lvl.solutionLength + '步)';
+    btn.onclick = () => loadLevel(idx);
+    nav.appendChild(btn);
+  });
+  window.loadLevel = loadLevel;
+  window.switchPool = switchPool;
+
+  document.querySelectorAll('.tier-tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      const t = btn.dataset.tier;
+      document.querySelectorAll('.tier-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.level-btn').forEach(b => {
+        b.style.display = (t === 'all' || b.dataset.tier === t) ? 'inline-block' : 'none';
+      });
+      if (t !== 'all') {
+        const first = DATA.levels.findIndex(l => String(l.tier) === t);
+        if (first >= 0) loadLevel(first);
+      }
+    };
+  });
+}
+
+window.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (['ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); doMove('U'); }
+  else if (['ArrowDown', 'KeyS'].includes(e.code)) { e.preventDefault(); doMove('D'); }
+  else if (['ArrowLeft', 'KeyA'].includes(e.code)) { e.preventDefault(); doMove('L'); }
+  else if (['ArrowRight', 'KeyD'].includes(e.code)) { e.preventDefault(); doMove('R'); }
+  else if (e.code === 'KeyZ') { e.preventDefault(); undo(); }
+  else if (e.code === 'KeyR') { e.preventDefault(); reset(); }
+  else if (e.code === 'Space') { e.preventDefault(); playSolution(); }
+  else if (e.code === 'BracketLeft') { e.preventDefault(); loadLevel((currentLevelIndex - 1 + DATA.levels.length) % DATA.levels.length); }
+  else if (e.code === 'BracketRight') { e.preventDefault(); loadLevel((currentLevelIndex + 1) % DATA.levels.length); }
+});
+
+document.getElementById('btnUndo').onclick = undo;
+document.getElementById('btnReset').onclick = reset;
+document.getElementById('btnPlaySolution').onclick = playSolution;
+document.getElementById('btnStep').onclick = stepForward;
+document.getElementById('btnPrev').onclick = () => loadLevel((currentLevelIndex - 1 + DATA.levels.length) % DATA.levels.length);
+document.getElementById('btnNext').onclick = () => loadLevel((currentLevelIndex + 1) % DATA.levels.length);
+document.getElementById('btnBannerNext').onclick = () => loadLevel((currentLevelIndex + 1) % DATA.levels.length);
+
+initNav();
+loadLevel(0);
+</script>
+<script src="./assets/frame.js" data-chapter="16"></script></body>
+</html>
