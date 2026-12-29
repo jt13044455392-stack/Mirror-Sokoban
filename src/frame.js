@@ -140,7 +140,24 @@
     .boards-container .grid{width:max-content}
     @media(max-width:680px){.main-stage{padding:12px 8px}.boards-container{gap:14px}.board-title{margin-bottom:5px}}`;
   document.head.append(style);
-  if (boardGroup) new ResizeObserver(fitBoards).observe(boardGroup);
+  if (boardGroup) {
+    new ResizeObserver(fitBoards).observe(boardGroup);
+    let sx = 0, sy = 0, swiping = false;
+    boardGroup.style.touchAction = 'none';
+    boardGroup.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return;
+      swiping = true; sx = e.clientX; sy = e.clientY;
+    });
+    boardGroup.addEventListener('pointerup', e => {
+      if (!swiping || e.pointerType !== 'touch') return;
+      swiping = false;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 28) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.3) action(dx > 0 ? 'R' : 'L');
+      else if (Math.abs(dy) > Math.abs(dx) * 1.3) action(dy > 0 ? 'D' : 'U');
+    });
+    boardGroup.addEventListener('pointercancel', () => { swiping = false; });
+  }
 
   const navButtons = '#btnNext,#btnPrev,#btnBannerNext,#next-level,[data-tier],[data-scheme],[data-group],[onclick="nextLevel()"]';
   const commands = new Map([

@@ -1,6 +1,6 @@
 {
   "name": "mirror-sokoban",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,9 @@
   "scripts": {
     "test": "playwright test",
     "build": "node src/build.mjs",
-    "check:build": "node src/build.mjs --check"
+    "check:build": "node src/build.mjs --check",
+    "verify:audit": "node scripts/verify-levels.mjs --check-audit",
+    "verify:levels": "node scripts/verify-levels.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

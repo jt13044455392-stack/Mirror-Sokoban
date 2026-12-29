@@ -4,9 +4,10 @@
   const rules=window.MirrorRules, area=document.getElementById('area');
   const tabs=document.querySelector('.chapter-tabs'), resume=document.getElementById('resume');
   const RECORDS='msokoban_records_v1',RESUME='msokoban_resume_v1';
+  const SAVE_FORMAT='mirror-sokoban-save';
   const dirs={U:'up',L:'left',D:'down',R:'right'},labels={U:'↑',L:'←',D:'↓',R:'→'};
   const keyMap={ArrowUp:'U',ArrowLeft:'L',ArrowDown:'D',ArrowRight:'R',KeyW:'U',KeyA:'L',KeyS:'D',KeyD:'R',KeyZ:'undo',KeyR:'reset',KeyE:'E',Space:'play',BracketLeft:'prev',BracketRight:'next'};
-  let epoch=0,cleanup=()=>{},send=()=>{},current=null,saved=null,records={};
+  let epoch=0,cleanup=()=>{},send=()=>{},current=null,saved=null,records={},activeRefresh=()=>{};
   const unavailable=new Set();
   function warn(key){
     unavailable.add(key);
@@ -15,19 +16,25 @@
     banner.textContent=[unavailable.has(RECORDS)?'战绩与备注不可用，本次进度不会保存。':'',
       unavailable.has(RESUME)?'续玩位置无法保存。':''].join('');
   }
+  function isValidResume(v){
+    return Boolean(v&&v.version===1&&Number.isInteger(v.chapter)&&typeof v.levelId==='string'&&v.levelId&&['primary','secondary','candidate'].includes(v.pool)&&catalog[v.chapter-1]?.[v.pool+'Count']);
+  }
+  function isPlainRecordMap(data){
+    return Boolean(data&&typeof data==='object'&&!Array.isArray(data)&&!Object.values(data).some(x=>!x||typeof x!=='object'||Array.isArray(x)));
+  }
   function readResume(){
     try{
       const raw=localStorage.getItem(RESUME);
       if(raw===null)return null;
       const v=JSON.parse(raw);
-      if(v?.version===1&&Number.isInteger(v.chapter)&&typeof v.levelId==='string'&&v.levelId&&['primary','secondary','candidate'].includes(v.pool)&&catalog[v.chapter-1]?.[v.pool+'Count'])return v;
+      if(isValidResume(v))return v;
       warn(RESUME);
     }catch{warn(RESUME)}
     return null;
   }
   try{
     const raw=localStorage.getItem(RECORDS);const data=raw===null?{}:JSON.parse(raw);
-    if(!data||typeof data!=='object'||Array.isArray(data)||Object.values(data).some(x=>!x||typeof x!=='object'||Array.isArray(x)))warn(RECORDS);else records=data;
+    if(!isPlainRecordMap(data))warn(RECORDS);else records=data;
   }catch{warn(RECORDS)}
   saved=readResume();resume.hidden=!saved;
   function save(key,value){
@@ -56,27 +63,191 @@
     if(!Number.isFinite(seconds)||seconds<0)return '—';
     return [Math.floor(seconds/60),Math.floor(seconds%60)].map(v=>String(v).padStart(2,'0')).join(':');
   }
+  function difficultyOf(par){
+    if(!Number.isFinite(par)||par<=0)return {key:'normal',label:''};
+    if(par<=12)return {key:'easy',label:'入门'};
+    if(par<=28)return {key:'medium',label:'进阶'};
+    return {key:'challenge',label:'挑战'};
+  }
+  function encodeSave(payload){
+    const bytes=new TextEncoder().encode(JSON.stringify(payload));
+    let bin='';for(const b of bytes)bin+=String.fromCharCode(b);
+    return 'MSAVE1:'+btoa(bin);
+  }
+  function parseSaveText(raw){
+    const text=String(raw||'').trim();
+    if(!text)throw Error('内容为空');
+    let json=text;
+    if(text.startsWith('MSAVE1:')){
+      const bin=atob(text.slice(7).trim());
+      const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+      json=new TextDecoder().decode(bytes);
+    }
+    const parsed=JSON.parse(json);
+    if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||parsed.format!==SAVE_FORMAT||parsed.version!==1||!isPlainRecordMap(parsed.records)){
+      throw Error('存档格式不正确');
+    }
+    if(parsed.resume!==null&&parsed.resume!==undefined&&!isValidResume(parsed.resume)){
+      throw Error('存档中的续玩位置无效');
+    }
+    return parsed;
+  }
+  function mergeRecord(oldRec,newRec){
+    if(!oldRec)return {...newRec};
+    const merged={...oldRec};
+    if(newRec.solved){
+      const oldBest=oldRec.solved&&Number.isFinite(oldRec.steps);
+      const takeNew=!oldBest||newRec.steps<oldRec.steps||(newRec.steps===oldRec.steps&&Number.isFinite(newRec.timeSec)&&(!Number.isFinite(oldRec.timeSec)||newRec.timeSec<oldRec.timeSec));
+      if(takeNew){
+        merged.solved=true;
+        merged.steps=newRec.steps;
+        if(Number.isFinite(newRec.timeSec))merged.timeSec=newRec.timeSec;
+        if(newRec.optSteps!==undefined)merged.optSteps=newRec.optSteps;
+        if(newRec.ratio!==undefined)merged.ratio=newRec.ratio;
+        if(newRec.completedAt!==undefined)merged.completedAt=newRec.completedAt;
+      }
+    }
+    if(typeof newRec.comment==='string'&&newRec.comment.trim()&&!String(oldRec.comment||'').trim()){
+      merged.comment=newRec.comment;
+    }
+    if(merged.chapter===undefined&&newRec.chapter!==undefined)merged.chapter=newRec.chapter;
+    return merged;
+  }
+  function applyImportedSave(parsed,mode){
+    const nextRecords=mode==='replace'?{}:{...records};
+    for(const [key,val] of Object.entries(parsed.records)){
+      if(!key||key==='__proto__'||key==='constructor'||key==='prototype')continue;
+      const clean={...val};
+      nextRecords[key]=mode==='replace'?clean:mergeRecord(nextRecords[key],clean);
+    }
+    const nextResume=mode==='replace'?(parsed.resume||null):(saved||parsed.resume||null);
+    if(!unavailable.has(RECORDS)){
+      try{localStorage.setItem(RECORDS,JSON.stringify(nextRecords))}
+      catch{warn(RECORDS);throw Error('浏览器拒绝写入战绩存档，原数据未改动')}
+    }
+    records=nextRecords;
+    if(nextResume&&isValidResume(nextResume)){
+      if(!unavailable.has(RESUME))save(RESUME,nextResume);
+      saved=nextResume;
+    }else if(mode==='replace'){
+      try{localStorage.removeItem(RESUME)}catch{}
+      saved=null;
+    }
+    resume.hidden=!saved;
+    activeRefresh();
+    return Object.keys(parsed.records).length;
+  }
+  function openSaveDialog(){
+    let dialog=document.getElementById('save-dialog');
+    if(!dialog){
+      dialog=document.createElement('dialog');dialog.id='save-dialog';
+      dialog.setAttribute('aria-label','存档导出与导入');
+      node(dialog,'h2','','存档管理');
+      node(dialog,'p','','所有战绩与备注仅保存在当前浏览器。可导出 JSON 文件或复制存档码备份到其他设备。');
+      const actions=node(dialog,'div','save-actions');
+      const status=node(dialog,'p','save-status');status.setAttribute('role','status');
+      const setStatus=(msg,err=false)=>{status.textContent=msg;status.className=err?'save-status error':'save-status'};
+      const snapshot=()=>({format:SAVE_FORMAT,version:1,exportedAt:new Date().toISOString(),records,resume:saved});
+      const codeBox=node(dialog,'textarea');
+      codeBox.placeholder='在此粘贴 JSON 存档或 MSAVE1:... 存档码';
+      codeBox.setAttribute('aria-label','存档数据文本框');
+      button(actions,'导出 JSON',()=>{
+        const blob=new Blob([JSON.stringify(snapshot(),null,2)+'\n'],{type:'application/json'});
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');a.href=url;a.download=`mirror-sokoban-save-${new Date().toISOString().slice(0,10)}.json`;
+        document.body.append(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+        setStatus(`已导出 ${Object.keys(records).length} 条记录。`);
+      },'primary');
+      button(actions,'复制存档码',async()=>{
+        const code=encodeSave(snapshot());
+        codeBox.value=code;
+        try{await navigator.clipboard.writeText(code);setStatus('存档码已复制到剪贴板。')}
+        catch{codeBox.focus();codeBox.select();setStatus('未能自动复制，请手动复制文本框中的存档码。',true)}
+      });
+      const fileInput=document.createElement('input');fileInput.type='file';fileInput.accept='.json,application/json';fileInput.hidden=true;
+      dialog.append(fileInput);
+      const modeRow=node(dialog,'div');
+      const mergeLabel=node(modeRow,'label','mode');const mergeRadio=document.createElement('input');mergeRadio.type='radio';mergeRadio.name='save-mode';mergeRadio.value='merge';mergeRadio.checked=true;mergeLabel.append(mergeRadio,'合并（保留更优成绩）');
+      const replaceLabel=node(modeRow,'label','mode');const replaceRadio=document.createElement('input');replaceRadio.type='radio';replaceRadio.name='save-mode';replaceRadio.value='replace';replaceLabel.append(replaceRadio,'覆盖当前存档');
+      const importActions=node(dialog,'div','save-actions');
+      const runImport=(raw)=>{
+        try{
+          const parsed=parseSaveText(raw);
+          const count=applyImportedSave(parsed,replaceRadio.checked?'replace':'merge');
+          setStatus(`导入成功（共 ${count} 条记录，模式：${replaceRadio.checked?'覆盖':'合并'}）。`);
+        }catch(e){setStatus('导入失败：'+e.message,true)}
+      };
+      button(importActions,'从文本框导入',()=>runImport(codeBox.value));
+      button(importActions,'导入 JSON 文件',()=>fileInput.click());
+      fileInput.onchange=async()=>{
+        const file=fileInput.files?.[0];fileInput.value='';if(!file)return;
+        runImport(await file.text());
+      };
+      const footer=node(dialog,'div','save-footer');
+      button(footer,'关闭',()=>dialog.close(),'save-close');
+      document.body.append(dialog);
+    }
+    if(typeof dialog.showModal==='function')dialog.showModal();
+    else dialog.open=true;
+  }
+  function attachSwipe(container,onDir){
+    let startX=0,startY=0,active=false;
+    const onDown=e=>{
+      if(e.pointerType!=='touch')return;
+      active=true;startX=e.clientX;startY=e.clientY;
+    };
+    const onUp=e=>{
+      if(!active||e.pointerType!=='touch')return;
+      active=false;
+      const dx=e.clientX-startX,dy=e.clientY-startY;
+      if(Math.max(Math.abs(dx),Math.abs(dy))<28)return;
+      if(Math.abs(dx)>Math.abs(dy)*1.3)onDir(dx>0?'R':'L');
+      else if(Math.abs(dy)>Math.abs(dx)*1.3)onDir(dy>0?'D':'U');
+    };
+    const onCancel=()=>{active=false};
+    container.addEventListener('pointerdown',onDown);
+    container.addEventListener('pointerup',onUp);
+    container.addEventListener('pointercancel',onCancel);
+    return ()=>{
+      container.removeEventListener('pointerdown',onDown);
+      container.removeEventListener('pointerup',onUp);
+      container.removeEventListener('pointercancel',onCancel);
+    };
+  }
+  const route=(n,pool,levelId=null)=>`#chapter-${n}`+(pool==='primary'?'':`-${pool}`)+(levelId?`/${encodeURIComponent(levelId)}`:'');
   function createProgress(section,chapter,pool,levels){
     if(!chapter)return ()=>{};
+    const levelMap=new Map(levels.map(l=>[l.id,l]));
     const bar=node(section,'div','progress-bar');
     const count=node(bar,'span','pool-progress');
     const best=node(bar,'span','best-result');
+    const share=button(bar,'复制本关链接',async()=>{
+      if(!currentLevelId)return;
+      const url=new URL(route(chapter,pool,currentLevelId),location.href).href;
+      try{await navigator.clipboard.writeText(url);shareStatus.textContent='链接已复制'}
+      catch{shareStatus.textContent=url}
+      setTimeout(()=>{if(shareStatus.textContent==='链接已复制')shareStatus.textContent=''},1800);
+    },'share-link');
+    share.setAttribute('aria-label','复制本关直达链接');
+    const shareStatus=node(bar,'span','share-status');shareStatus.setAttribute('role','status');
     const notes=node(bar,'details','level-notes');
     const summary=node(notes,'summary');
     const label=node(notes,'label','','本关备注');
     const field=node(label,'textarea');
     field.rows=3;field.placeholder='记下思路或下次想试的路线';
     const status=node(notes,'small');status.setAttribute('role','status');
-    let key=null,displayed=null;
+    let key=null,displayed=null,currentLevelId=null;
     field.addEventListener('input',()=>{
       if(!key)return;
       records[key]={solved:false,...records[key],chapter,comment:field.value};
       status.textContent=save(RECORDS,records)?'已保存到此浏览器':'仅本次游玩可见';
       summary.textContent=field.value?'查看备注':'写备注';
     });
-    return id=>{
-      const next=scoreKey(pool,id),rec=records[next];
-      if(key===next&&displayed===rec)return;
+    const render=(id,force=false)=>{
+      currentLevelId=id;
+      const next=scoreKey(pool,id),rec=records[next],meta=levelMap.get(id);
+      if(!force&&key===next&&displayed===rec)return;
       if(key!==next){
         key=next;
         field.value=typeof rec?.comment==='string'?rec.comment:'';
@@ -86,11 +257,23 @@
       displayed=rec;
       const done=levels.filter(l=>records[scoreKey(pool,l.id)]?.solved===true).length;
       count.textContent=`本池已完成 ${done} / ${levels.length}`;
-      best.textContent=rec?.solved&&Number.isFinite(rec.steps)?`本关最佳 ${rec.steps} 步 · ${formatTime(rec.timeSec)}`:'本关暂无成绩';
+      const par=Number.isFinite(meta?.expectedSteps)&&meta.expectedSteps>0?meta.expectedSteps:null;
+      best.replaceChildren();
+      if(rec?.solved&&Number.isFinite(rec.steps)){
+        best.append(document.createTextNode(par?`本关最佳 ${rec.steps} / ${par} 步 · ${formatTime(rec.timeSec)}`:`本关最佳 ${rec.steps} 步 · ${formatTime(rec.timeSec)}`));
+        if(par){
+          const cls=rec.steps<=par?'optimal':rec.steps<=Math.ceil(par*1.3)?'great':'cleared';
+          const text=cls==='optimal'?'★ 最优':cls==='great'?'☆ 优秀':'✓ 通关';
+          node(best,'span',`par-badge ${cls}`,text);
+        }
+      }else{
+        best.textContent=par?`参考 ${par} 步 · 本关暂无成绩`:'本关暂无成绩';
+      }
     };
+    activeRefresh=()=>{if(currentLevelId)render(currentLevelId,true)};
+    return render;
   }
-  const route=(n,pool)=>`#chapter-${n}`+(pool==='primary'?'':`-${pool}`);
-  function leave(){++epoch;cleanup();cleanup=()=>{};send=()=>{};area.replaceChildren();return epoch}
+  function leave(){++epoch;cleanup();cleanup=()=>{};send=()=>{};activeRefresh=()=>{};area.replaceChildren();return epoch}
   function centerTab(tab){
     const nav=tab.parentElement;
     if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft+=tab.getBoundingClientRect().left-nav.getBoundingClientRect().left+(tab.offsetWidth-nav.clientWidth)/2;
@@ -106,11 +289,11 @@
     leave();node(area,'p','notice','加载失败：'+error.message+'。可重试或切换章节。');
     button(area,'重试',()=>open(n,pool,id),'retry');const file=catalog[n-1]?.file;if(file)node(area,'a','','  打开独立章节').href=`./${file}?pool=${pool}`;
   }
-  async function open(n=1,pool='primary',id=null,bookmark=false,selected=false){
+  async function open(n=1,pool='primary',id=null,bookmark=false,selected=false,explicitDeepLink=false){
     if(!Number.isInteger(n)||!catalog[n-1])n=1;
     const ch=catalog[n-1];if(!['primary','secondary','candidate'].includes(pool)||!ch[pool+'Count'])pool='primary';
     const token=leave();current={n,pool};activate(n);
-    if(!bookmark)history.replaceState(null,'',route(n,pool));
+    if(!bookmark)history.replaceState(null,'',route(n,pool,explicitDeepLink?id:null));
     const abort=new AbortController();cleanup=()=>abort.abort();node(area,'p','notice','正在载入…');
     try{
       const response=await fetch(`./assets/levels/${n}-${pool}.json`,{signal:abort.signal});
@@ -118,14 +301,20 @@
       const levels=await response.json();if(token!==epoch)return;
       if(!Array.isArray(levels)||levels.length!==ch[pool+'Count']||levels.some(l=>typeof l?.id!=='string'||!l.id)||new Set(levels.map(l=>l.id)).size!==levels.length)throw Error('题库和章节清单不一致');
       const idx=id===null?0:levels.findIndex(l=>l.id===id);
-      if(idx<0){saved=null;resume.hidden=true;return open(1)}
+      if(idx<0){
+        if(explicitDeepLink)return open(n,pool,null,false,false,false);
+        saved=null;resume.hidden=true;return open(1);
+      }
       if(bookmark)history.replaceState(null,'',route(n,pool));
       area.replaceChildren();const embedded=ch.file&&pool!=='candidate';
       const section=node(area,'section',embedded?'integrated-chapter':'native-chapter');
       const strip=node(section,'div','level-strip');node(strip,'b','',ch.title);
       for(const [key,title] of [['primary','正式关卡'],['secondary','扩展池'],['candidate','候选池']]){
         const count=ch[key+'Count'];if(!count)continue;
-        const b=button(strip,embedded?title:`${title} (${count})`,()=>{if(key!==pool)open(n,key,null,false,true)},key===pool?'active':'');b.setAttribute('aria-pressed',String(key===pool));
+        const b=button(strip,embedded?title:`${title} (${count})`,()=>{if(key!==pool)open(n,key,null,false,true)},key===pool?'active':'');
+        b.dataset.pool=key;
+        b.title=key==='secondary'?'扩展挑战池（可直接切换）':key==='candidate'?'候选池关卡':'本章主线正式关卡';
+        b.setAttribute('aria-pressed',String(key===pool));
       }
       if(embedded)mountFrame(section,ch,pool,levels,idx,token,selected);
       else {mountNative(section,n,pool,levels,idx,token);if(selected)remember(n,pool,levels[idx].id)}
@@ -140,12 +329,13 @@
     const progress=createProgress(section,n,pool,levels);
     const hud=node(section,'div','hud');
     const text=node(hud,'span');
-    const jump=button(hud,'定位棋盘 ↓',()=>{
-      const board=frame.contentDocument?.querySelector('.boards-container,#boards,.boards');
+    const jump=button(hud,'定位棋盘',()=>{
+      const doc=frame.contentDocument;
+      const board=doc?.querySelector('.boards-container, .boards, #boards');
       if(!board)return;
-      const bounds=board.getBoundingClientRect();
-      const free=window.innerHeight-bar.offsetHeight-bounds.height;
-      window.scrollBy({top:frame.getBoundingClientRect().top+bounds.top-Math.max(8,free/2),behavior:'instant'});
+      const bounds=board.getBoundingClientRect(),toolsHeight=bar.getBoundingClientRect().height;
+      const free=innerHeight-toolsHeight-bounds.height;
+      scrollTo({top:scrollY+frame.getBoundingClientRect().top+bounds.top-Math.max(8,free/2),behavior:'instant'});
     },'jump-board');
     jump.disabled=true;
     const change=(s,cause)=>{
@@ -174,10 +364,14 @@
       }else{started=0;undos=resets=0;scored=false}
       progress(row.id);
     };
-    frame.onload=()=>{
-      if(token!==epoch)return;clearTimeout(timeout);
+    frame.onload=async()=>{
+      if(token!==epoch)return;
       try{
-        const doc=frame.contentDocument,child=frame.contentWindow;api=child.mirrorChapter;
+        const doc=frame.contentDocument,child=frame.contentWindow;
+        if(child.__mirrorChapterReady)await child.__mirrorChapterReady;
+        if(token!==epoch)return;
+        clearTimeout(timeout);
+        api=child.mirrorChapter;
         if(!api||!doc?.querySelector('.grid > .cell, .board > .tile, #boards .cell, #boards .tile'))throw Error('棋盘没有完成初始化');
         const pack=child.__mirrorPool,rows=pack?.data?.levels??pack?.data;
         if(pack?.pool!==pool||rows?.length!==levels.length||levels.some((l,i)=>rows[i]?.id!==l.id))throw Error('棋盘与关卡索引不一致');
@@ -213,23 +407,35 @@
     const token=leave();activate(0);history.replaceState(null,'','#tutorial');
     const section=node(area,'section','native-chapter');const guide=node(section,'div','guide');node(guide,'b','','入门练习');node(guide,'span','','四个小练习，不计入正式成绩。');
     button(guide,'跳过练习',()=>open(current?.n||1,current?.pool||'primary'));
-    mountNative(section,0,'tutorial',lessons,0,token);
+    mountNative(section,0,'primary',lessons,0,token);
   }
   function mountNative(section,n,pool,levels,idx,token){
     const progress=createProgress(section,n,pool,levels);
-    const nav=node(section,'div','chapter-levels');const title=node(section,'div','guide');const heading=node(title,'b');const premise=node(title,'span');
-    const frame=node(section,'div','game-frame');const boards=node(frame,'div','boards');const hud=node(frame,'div','hud');
-    const hint=node(section,'p','hint');hint.setAttribute('role','status');const {bar,undo}=tools(section,action);
-    let state,level,moves=[],history=[],started=0,solved=false,source='manual',timer=null,undos=0,resets=0,preview=false;
-    const show=button(bar,'下一步提示',()=>{
-      const path=typeof level.solution==='string'?level.solution:'';
-      hint.textContent=path.startsWith(moves.join(''))&&path.length>moves.length?`试试 ${labels[path[moves.length]]}`:'先看哪一侧可以借墙停住，另一侧仍能移动。';
+    const nav=node(section,'div','chapter-levels');
+    const frame=node(section,'div','game-frame');
+    const title=node(frame,'div','level-title');const heading=node(title,'h2');
+    const hud=node(title,'span','hud');
+    const premise=node(frame,'p','premise');
+    const boards=node(frame,'div','boards');
+    const hint=node(section,'p','hint');hint.setAttribute('role','status');
+    let level,state,history,moves,timer,source,solved,started,undos,resets,preview=false;
+    const {bar,undo}=tools(section,action);
+    const arrows=button(bar,'方向预览',()=>{preview=!preview;arrows.setAttribute('aria-pressed',String(preview));hint.textContent=preview?'已开启预览：按方向键只看预期方向，不会移动。':''});
+    arrows.hidden=n>1;arrows.setAttribute('aria-pressed','false');
+    button(bar,'下一步提示',()=>{
+      if(!level.solution){hint.textContent='本关暂无参考路线，试着用墙壁调整两侧相对位置。';return}
+      const typed=moves.join('');
+      if(source==='manual'&&level.solution.startsWith(typed)&&typed.length<level.solution.length)hint.textContent='试试 '+labels[level.solution[typed.length]];
+      else hint.textContent='当前偏离参考路线，可撤销几步或重开再试。';
     });
-    const arrows=button(bar,'方向预览',()=>{preview=!preview;arrows.setAttribute('aria-pressed',String(preview));hint.textContent=preview?'按方向键或点方向按钮查看两侧走向，不会移动。再点一次关闭。':''});
-    show.hidden=arrows.hidden=n>1;
     const demo=button(bar,'参考演示',()=>action('play'));
     const next=button(title,'下一关',()=>idx+1<levels.length?select(idx+1):open(n?n%17+1:1,'primary',null,false,!!n));next.id='next-lesson';
-    const buttons=levels.map((row,i)=>button(nav,'',()=>select(i)));
+    const buttons=levels.map((row,i)=>{
+      const b=button(nav,'',()=>select(i));
+      const diff=difficultyOf(row.expectedSteps);
+      if(diff.key!=='easy')b.dataset.difficulty=diff.key;
+      return b;
+    });
     function select(i){resets=0;load(i);if(n)remember(n,pool,level.id)}
     const stop=()=>{clearInterval(timer);timer=null};
     const found=()=>['reality','mirror','echo','fourth','reserve'].every(k=>!state[k]||rules.isSolved(state[k]));
@@ -239,8 +445,17 @@
       const sides=['reality','mirror','echo','fourth','reserve'].filter(k=>state[k]);
       boards.className='boards '+(['','','','three','four','five'][sides.length]||'');
       ReactDOM.render(React.createElement(React.Fragment,null,...sides.map(kind=>React.createElement(rules.Board,{key:kind,kind,board:state[kind],frozen:frozen[kind],lenses:state.lenses||{},rail:state.rail}))),boards);
-      buttons.forEach((b,i)=>{const l=levels[i],done=n&&records[scoreKey(pool,l.id)]?.solved;b.className=[i===idx?'active':'',done?'solved-chip':''].join(' ');b.textContent=(l.displayId||l.id)+(done?' ✓':'');b.title=l.title||l.id});
-      progress(level.id);
+      buttons.forEach((b,i)=>{
+        const l=levels[i],done=n&&records[scoreKey(pool,l.id)]?.solved;
+        b.className=[i===idx?'active':'',done?'solved-chip':''].join(' ');
+        b.textContent=(l.displayId||l.id)+(done?' ✓':'');
+        const diff=difficultyOf(l.expectedSteps);
+        const parts=[l.title||l.id];
+        if(Number.isFinite(l.expectedSteps)&&l.expectedSteps>0)parts.push(`参考 ${l.expectedSteps} 步`);
+        if(diff.label)parts.push(diff.label);
+        b.title=parts.join(' · ');
+      });
+      progress(level.id,true);
       hud.textContent=`${moves.length} 步`+(source==='replay'?'　演示不计分，重开后可计分':'')+(solved?'　✓ 目标达成':'');
       next.hidden=!solved;next.textContent=!n&&idx===3?'进入正式关卡':'下一关';undo.disabled=!moves.length||!!timer;demo.hidden=!level.solution;demo.textContent=timer?'停止演示':'参考演示';
       frame.dataset.solved=String(solved);frame.dataset.steps=String(moves.length);frame.dataset.source=source;frame.dataset.level=level.id;
@@ -254,8 +469,8 @@
       if(token!==epoch)return;
       if(k==='play'){
         if(timer){stop();render();return}if(!level.solution)return;
-        resets=0;load(idx,'replay');const route=level.solution;let cursor=0;
-        timer=setInterval(()=>{if(cursor>=route.length){stop();render()}else action(route[cursor++],true)},280);render();return;
+        resets=0;load(idx,'replay');const routePath=level.solution;let cursor=0;
+        timer=setInterval(()=>{if(cursor>=routePath.length){stop();render()}else action(routePath[cursor++],true)},280);render();return;
       }
       if(k==='prev'||k==='next'){select((idx+(k==='next'?1:-1)+levels.length)%levels.length);return}
       if(k==='reset'){if(moves.length&&source==='manual')resets++;load(idx);return}
@@ -268,18 +483,24 @@
       history.push(state);state=result.next;moves.push(k);if(!started)started=Date.now();if(n&&source==='manual')remember(n,pool,level.id);
       hint.textContent=result.note||'';render(result.frozen);
     }
+    const disposeSwipe=attachSwipe(boards,action);
     const pause=()=>{if(document.hidden&&timer){stop();render()}};
     document.addEventListener('visibilitychange',pause);
-    send=action;cleanup=()=>{stop();document.removeEventListener('visibilitychange',pause);ReactDOM.unmountComponentAtNode(boards)};load(idx);
+    send=action;cleanup=()=>{stop();disposeSwipe();document.removeEventListener('visibilitychange',pause);ReactDOM.unmountComponentAtNode(boards)};load(idx);
   }
   function fromHash(){
     if(location.hash==='#tutorial')return tutorial();
-    const m=location.hash.match(/^#chapter-(\d+)(?:-(secondary|candidate))?$/);
+    const m=location.hash.match(/^#chapter-(\d+)(?:-(secondary|candidate))?(?:\/(.+))?$/);
+    if(m){
+      const levelId=m[3]?decodeURIComponent(m[3]):null;
+      return open(Number(m[1]),m[2]||'primary',levelId,false,false,Boolean(levelId));
+    }
     const legacy={'#color-bridge-embed':12,'#color-synth':9,'#pit-pillar':6};
-    open(m?Number(m[1]):legacy[location.hash]||1,m?.[2]||'primary');
+    open(legacy[location.hash]||1,'primary');
   }
   for(const {chapter:n,title} of catalog){const tab=button(tabs,`第 ${n} 章`,()=>open(n,'primary',null,false,true));tab.dataset.id=n;tab.title=title}
   document.getElementById('learn').onclick=tutorial;
+  document.getElementById('save-menu').onclick=openSaveDialog;
   resume.onclick=()=>{if(saved)open(saved.chapter,saved.pool,saved.levelId,true)};
   window.addEventListener('hashchange',fromHash);
   window.addEventListener('keydown',e=>{if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;
@@ -287,5 +508,8 @@
     const key=keyMap[e.code];if(!key||key==='E'&&current?.n!==3)return;
     e.preventDefault();if(!e.repeat||key.length===1)send(key);
   });
+  if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+    navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
+  }
   fromHash();
 })();

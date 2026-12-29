@@ -14,10 +14,10 @@ test('lazy first load, no cross-chapter or extra pool downloads', async ({page})
   expect(urls.filter(x => x.includes('/levels/') || x.includes('/pools/')).map(x => x.split('/').pop())).toEqual(['1-primary.json']);
   await page.getByRole('button',{name:'第 17 章',exact:true}).click();
   await expect(page.locator('.hud')).toHaveAttribute('data-level','opt-01');
-  expect(urls.filter(x => x.includes('/pools/')).map(x => x.split('/').pop())).toEqual(['17-primary.js']);
+  expect(urls.filter(x => x.includes('/pools/')).map(x => x.split('/').pop())).toEqual(['17-primary.json']);
   await page.getByRole('button',{name:'扩展池',exact:true}).click();
   await expect(page.locator('.hud')).toHaveAttribute('data-level','opt-s001');
-  expect(urls.some(x=>x.endsWith('/17-secondary.js'))).toBe(true);
+  expect(urls.some(x=>x.endsWith('/17-secondary.json'))).toBe(true);
 });
 
 test('four playable lessons, preview, hints, skip, and isolated progress', async ({page}) => {
@@ -69,6 +69,7 @@ test('standalone deep links select the requested level of every chapter pool', a
     for(const pool of ['primary','secondary']){
       const id=data(`levels/${chapter}-${pool}`)[1].id;
       await page.goto(`./${file}?pool=${pool}#${id}`);
+      await page.waitForFunction(() => Boolean(window.mirrorChapter && window.__mirrorPool));
       expect(await page.evaluate(()=>window.mirrorChapter.snapshot()),`${file} ${pool}`).toMatchObject({
         pool,levelId:id,levelIndex:1,steps:0,attemptSource:'manual',replaying:false,
       });
@@ -78,6 +79,7 @@ test('standalone deep links select the requested level of every chapter pool', a
 
 test('changing the level link during a replay starts a clean manual attempt',async({page})=>{
   await page.goto('./mirror-gates.html#CG-01');
+  await page.waitForFunction(() => Boolean(window.mirrorChapter));
   const result=await page.evaluate(async()=>{
     const api=window.mirrorChapter;
     api.action('play');

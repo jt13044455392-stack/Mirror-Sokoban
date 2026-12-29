@@ -4,14 +4,16 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const [, , port, prefix] = process.argv;
-const repository = fileURLToPath(new URL('../', import.meta.url));
+const repository = fileURLToPath(new URL('../dist', import.meta.url));
 const root = resolve(process.env.SOKOBAN_TEST_ROOT ?? repository);
 const MIME = {
   '.css': 'text/css',
   '.html': 'text/html',
   '.js': 'text/javascript',
   '.json': 'application/json',
+  '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json',
 };
 
 createServer(async (request, response) => {

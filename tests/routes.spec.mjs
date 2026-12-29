@@ -16,6 +16,7 @@ for (const { chapter, file } of chapters.filter(c => c.chapter < 17)) {
       if (!chapters[chapter - 1][pool + 'Count']) continue;
       const framed = Boolean(file && pool !== 'candidate');
       await page.goto(framed ? `./${file}?pool=${pool}` : './#tutorial');
+      if (framed) await page.waitForFunction(() => Boolean(window.mirrorChapter && window.__mirrorPool));
       counts[pool] = await page.evaluate(async ({ chapter, pool, framed }) => {
         const response = await fetch(`./assets/levels/${chapter}-${pool}.json`);
         if (!response.ok) throw Error(`Failed to load ${response.url}`);

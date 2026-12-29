@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 for (const [pool, count] of [['primary', 10], ['secondary', 200]]) {
   test(`optics: validate all ${count} ${pool} routes against the loaded rules`, async ({ page }) => {
     await page.goto(`./optics-playtest.html?pool=${pool}`);
+    await page.waitForFunction(() => Boolean(window.mirrorChapter && window.__mirrorPool));
     const result = await page.evaluate(() => {
       const { data, routes, pool } = window.__mirrorPool;
       const invalid = [];

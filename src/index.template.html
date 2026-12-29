@@ -1,15 +1,26 @@
 <!doctype html>
 <html lang="zh-CN" data-version="/*VERSION*/"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="探索空间映射、多界协同与非对称因果的 17 章推箱子解谜游戏，含 320 道正式关与 2,870 道扩展挑战。">
+<meta name="theme-color" content="#293f46">
+<meta property="og:type" content="website">
+<meta property="og:title" content="镜像推箱子 · 17 章空间解谜">
+<meta property="og:description" content="现实与镜像同步响应、借墙停顿调相、共轭镜闸与光学折光——打开网页即玩，支持存档导入导出与离线 PWA。">
+<meta property="og:url" content="https://jt13044455392-stack.github.io/Mirror-Sokoban/">
+<meta property="og:image" content="https://jt13044455392-stack.github.io/Mirror-Sokoban/og-cover.png">
+<meta name="twitter:card" content="summary_large_image">
 <title>镜像推箱子 · 17 章空间解谜</title>
-<link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./assets/board.css"><link rel="stylesheet" href="./assets/shell.css">
+<link rel="icon" href="./favicon.svg">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./assets/board.css"><link rel="stylesheet" href="./assets/shell.css">
 <script defer src="./assets/react.js"></script><script defer src="./assets/react-dom.js"></script>
 <script defer src="./assets/rules.js"></script><script defer src="./assets/game.js"></script>
 </head><body><main id="play">
 <header class="topbar"><div><p class="eyebrow">MIRROR SOKOBAN　/　17 CHAPTERS</p><h1>镜像推箱子</h1></div>
-<div class="home-actions"><button type="button" id="learn">入门练习 · 4 关</button><button type="button" id="resume" hidden>继续上次关卡</button></div></header>
+<div class="home-actions"><button type="button" id="learn">入门练习 · 4 关</button><button type="button" id="save-menu">存档</button><button type="button" id="resume" hidden>继续上次关卡</button></div></header>
 <p id="save-warning" hidden role="status"></p>
 <nav class="chapter-tabs" aria-label="章节"></nav>
 <section id="area" aria-label="游戏区"></section>
-<footer>方向键 / WASD 移动　·　Z 撤销　·　R 重开　·　演示不计成绩</footer>
+<footer>方向键 / WASD 或棋盘滑动移动　·　Z 撤销　·　R 重开　·　演示不计成绩</footer>
 </main><script type="application/json" id="catalog">/*CATALOG*/</script></body></html>
